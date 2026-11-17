@@ -1,5 +1,5 @@
 // NeuroHand 3D training scene: a first-person view of two hands resting on a wooden table
-// beside a cup, like a real motor-imagery feedback setup. The fingers curl when the
+// with nothing else in view, like a real motor-imagery feedback setup. The fingers curl when the
 // imagined movement is recognized.
 //
 // It reads the same state the 2D scene uses, so the session logic doesn't change:
@@ -75,22 +75,6 @@ function init() {
   table.receiveShadow = true;
   scene.add(table);
 
-  // ---------- Cup ----------
-  const cup = new THREE.Group();
-  const cupMat = new THREE.MeshStandardMaterial({ color: 0x2a2d31, roughness: 0.38, metalness: 0.15 });
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.031, 0.075, 64, 1, true), cupMat);
-  body.position.y = 0.0375; body.castShadow = true; body.receiveShadow = true;
-  const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.028, 0.072, 64, 1, true),
-    new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.6, side: THREE.BackSide }));
-  inner.position.y = 0.039;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0325, 0.0016, 12, 64), cupMat);
-  rim.rotation.x = Math.PI / 2; rim.position.y = 0.075;
-  const base = new THREE.Mesh(new THREE.CircleGeometry(0.031, 64), cupMat);
-  base.rotation.x = -Math.PI / 2; base.position.y = 0.003;
-  cup.add(body, inner, rim, base);
-  cup.position.set(0, 0, -0.2);
-  scene.add(cup);
-
   // ---------- Hands ----------
   const skin = (color) => new THREE.MeshPhysicalMaterial({
     color, roughness: 0.55, metalness: 0, sheen: 0.35, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xffa58c),
@@ -146,7 +130,7 @@ function init() {
     bones.wrist.getWorldPosition(wrist);
     root.position.sub(wrist);
     holder.position.set(0.112 * s, 0.015, 0.0);
-    holder.rotation.y = 0.24 * s;       // fingers point in toward the cup, so the arms run out toward the shoulders
+    holder.rotation.y = 0.24 * s;       // fingers point slightly inward, so the arms run out toward the shoulders
     holder.rotation.z = 0.18 * s;       // relaxed hands roll slightly onto the little-finger side
     holder.rotation.x = 0.16;           // level the palm so the fingers lie along the table
     scene.add(holder);
