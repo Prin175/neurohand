@@ -53,7 +53,11 @@ Data is saved in the browser (localStorage) and labelled **DEMO DATA** until `NH
 
 ## Live EEG headset
 
-See [bci/README.md](bci/README.md): a Python bridge reads the headset, records calibration trials, trains a left/right AI (CSP + LDA) and moves the virtual hand. Choose **Settings → EEG source → Live headset**. Test without a headset with `python bci/bridge.py --source synthetic`.
+See [bci/README.md](bci/README.md): a Python bridge reads the headset, records calibration trials, trains a left/right AI (CSP + LDA) and moves the virtual hand. Choose **Settings → EEG source → Live headset**. Test without a headset with `python bci/bridge.py --source synthetic`, or use real recorded EEG from a public dataset with `python bci/bridge.py --source replay`.
+
+## EEG headband (3D print)
+
+See [hardware/headband/README.md](hardware/headband/README.md): a 3D-printable band that holds electrodes at C3, Cz and C4 using the 10-20 system, in sizes S, M and L, with twist-lock electrode holders.
 
 ## Files
 
@@ -63,6 +67,7 @@ See [bci/README.md](bci/README.md): a Python bridge reads the headset, records c
 - `js/scene3d.js`: realistic 3D training scene (Three.js): first-person hands on a wooden table; the fingers curl when the movement is recognized. Falls back to the 2D scene without WebGL.
 - `js/live.js`: connection to the EEG bridge (ws://localhost:8765)
 - `bci/`: EEG bridge, training script and signal processing (Python)
+- `hardware/headband/`: 3D-printable EEG headband (STL files and the script that makes them)
 - `js/main.js`: page behaviour (menus, login form, device search, training simulation, progress export)
 
 ## Credits
