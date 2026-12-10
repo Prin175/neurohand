@@ -90,6 +90,121 @@ class SyntheticSource:
         return out
 
 
+class ReplaySource:
+    """Real EEG recorded from real people (BCI Competition IV 2b), played back in time
+    with the website's cues. No headset needed.
+
+    When the website cues "left", a real left-hand trial is played so that the
+    person's own cue lines up with the website's "Imagine squeezing" moment.
+    Between trials, the quiet fixation-cross part of real trials is played.
+
+    Calibration uses trials from the person's first three recording days and
+    training sessions use trials from the last two days, so the AI is always
+    tested on brain signals it has never seen.
+    """
+
+    FADE = 25   # samples (0.1 s) blended at each join so there are no jumps
+
+    def __init__(self, state, subject=1, folder=None, clock=time.monotonic, seed=None):
+        import public_eeg
+        self.pe = public_eeg
+        data = public_eeg.load_subject(subject, folder or public_eeg.DEFAULT_DIR)
+        self.data, self.subject = data, subject
+        self.fs, self.channels, self.state = data["fs"], list(data["channels"]), state
+        self.clock = clock
+        self.rng = np.random.default_rng(seed)
+        self.last = clock()
+        self.cue_at = int(public_eeg.CUE_S * self.fs)
+        trials, y, day = data["trials"], data["labels"], data["day"]
+        has_e = (day == "E").any()
+        calib = day == "T" if has_e else np.ones(len(y), bool)
+        later = day == "E" if has_e else np.ones(len(y), bool)
+        self.pools = {
+            "calibration": {s: [trials[i] for i in np.flatnonzero(calib & (y == k))] for k, s in enumerate(("left", "right"))},
+            "feedback": {s: [trials[i] for i in np.flatnonzero(later & (y == k))] for k, s in enumerate(("left", "right"))},
+        }
+        self.order = {}
+        self.seg, self.pos, self.in_trial = self._rest_segment(), 0, False
+        self.tail = np.zeros(len(self.channels))
+        self.blend = 0
+        self._trial_id, self._imagining = None, False
+        print("Replaying real EEG: subject %d, %d trials (%d left, %d right) from 5 recording days"
+              % (subject, len(y), int((y == 0).sum()), int((y == 1).sum())))
+
+    def _next(self, mode, side):
+        """Next unused trial of this hand, cycling through a shuffled list."""
+        key = (mode, side)
+        pool = self.pools[mode][side]
+        if not self.order.get(key):
+            self.order[key] = list(self.rng.permutation(len(pool)))
+        return pool[self.order[key].pop()]
+
+    def _rest_segment(self):
+        """The fixation-cross part (before the cue) of a random trial."""
+        t = self.data["trials"][self.rng.integers(len(self.data["trials"]))]
+        a = int(0.5 * self.fs)
+        return t[:, a:self.cue_at - int(0.5 * self.fs)]
+
+    def _switch(self, seg, pos):
+        self.seg, self.pos, self.blend = seg, pos, self.FADE
+
+    def _events(self):
+        st = self.state
+        if st.trial_id != self._trial_id:                 # a new cue: start a real trial of that hand
+            self._trial_id = st.trial_id
+            if st.cue in ("left", "right"):
+                mode = "calibration" if st.mode == "calibration" else "feedback"
+                lead = int(1.2 * self.fs)                  # the website shows its cue 1.2 s before imagery
+                self._switch(self._next(mode, st.cue), self.cue_at - lead)
+                self.in_trial = True
+        if st.imagining and not self._imagining and self.in_trial:
+            self.pos = self.cue_at                         # line the real cue up with "Imagine squeezing"
+        if st.cue is None and self.in_trial:               # paused or stopped
+            self._switch(self._rest_segment(), 0)
+            self.in_trial = False
+        self._imagining = st.imagining
+
+    def read(self):
+        now = self.clock()
+        n = int((now - self.last) * self.fs)
+        if n <= 0:
+            return None
+        self.last += n / self.fs
+        self._events()
+        out = np.empty((len(self.channels), n))
+        i = 0
+        while i < n:
+            if self.pos >= self.seg.shape[1]:
+                self._switch(self._rest_segment(), 0)
+                self.in_trial = False
+            take = min(n - i, self.seg.shape[1] - self.pos)
+            chunk = self.seg[:, self.pos:self.pos + take].copy()
+            if self.blend:
+                k = min(self.blend, take)
+                w = (self.FADE - self.blend + np.arange(1, k + 1)) / self.FADE
+                chunk[:, :k] = w * chunk[:, :k] + (1 - w) * self.tail[:, None]
+                self.blend -= k
+            out[:, i:i + take] = chunk
+            self.tail = chunk[:, -1]
+            self.pos += take
+            i += take
+        return out
+
+    def pretrain(self):
+        """Train on the first three days, then test on the last two days."""
+        Xt, yt = self.pe.imagery_epochs(self.data, "T" if (self.data["day"] == "T").any() else "all",
+                                        EPOCH_START_S, EPOCH_LEN_S)
+        model, cv = train(Xt, yt, self.fs, self.channels)
+        Xe, ye = self.pe.imagery_epochs(self.data, "E", EPOCH_START_S, EPOCH_LEN_S)
+        if len(ye):
+            model.accuracy = self.pe.test_accuracy(model, Xe, ye)
+            print("AI trained on %d trials from days 1-3; tested on %d new trials from days 4-5: %d%% correct"
+                  % (len(yt), len(ye), round(100 * model.accuracy)))
+        else:
+            print("AI trained on %d trials: %d%% (cross-validated)" % (len(yt), round(100 * cv)))
+        return model
+
+
 class LSLSource:
     """A headset that streams over Lab Streaming Layer.
 
@@ -278,10 +393,16 @@ class Client:
 
 # --------------------------------------------------------------------------- bridge
 class Bridge:
-    def __init__(self, source_name, channels, port, pick=None):
+    def __init__(self, source_name, channels, port, pick=None, subject=1, data_dir=None, pretrain=True):
         self.state = State()
+        self.model_path, self.data_dir = MODEL_PATH, DATA_DIR
         if source_name == "synthetic":
             self.source = SyntheticSource(self.state, channels=channels)
+        elif source_name == "replay":
+            self.source = ReplaySource(self.state, subject, data_dir)
+            # Kept apart from your own headset's recordings and model
+            self.model_path = os.path.join(HERE, "models", "replay_s%d.pkl" % subject)
+            self.data_dir = os.path.join(DATA_DIR, "replay")
         elif source_name in ("lsl", "chords"):
             self.source = LSLSource(self.state, channels, pick)
         else:
@@ -293,13 +414,17 @@ class Bridge:
         self.clients = set()
         self.model = None
         self.smooth = None
-        if os.path.exists(MODEL_PATH):
-            m = MotorImageryModel.load(MODEL_PATH)
+        if os.path.exists(self.model_path):
+            m = MotorImageryModel.load(self.model_path)
             if m.fs == self.fs and [c.upper() for c in m.channels] == [c.upper() for c in self.channels]:
                 self.model = m
                 print("Loaded model (accuracy %s)" % self._pct(m.accuracy))
             else:
                 print("Saved model was made with different settings; calibrate again.")
+        if self.model is None and source_name == "replay" and pretrain:
+            self.model = self.source.pretrain()
+            os.makedirs(os.path.dirname(self.model_path), exist_ok=True)
+            self.model.save(self.model_path)
 
     @staticmethod
     def _pct(x):
@@ -387,8 +512,8 @@ class Bridge:
         if not st.epochs:
             await client.send({"type": "trained", "ok": False, "error": "No calibration trials were recorded."})
             return
-        os.makedirs(DATA_DIR, exist_ok=True)
-        path = os.path.join(DATA_DIR, "calibration_%s.npz" % datetime.now().strftime("%Y%m%d_%H%M%S"))
+        os.makedirs(self.data_dir, exist_ok=True)
+        path = os.path.join(self.data_dir, "calibration_%s.npz" % datetime.now().strftime("%Y%m%d_%H%M%S"))
         np.savez(path, epochs=np.array(st.epochs), labels=np.array(st.labels),
                  fs=self.fs, channels=np.array(self.channels), source=self.source_name)
         print("Saved %d trials to %s" % (len(st.epochs), path))
@@ -398,8 +523,8 @@ class Bridge:
         except ValueError as e:
             await client.send({"type": "trained", "ok": False, "error": str(e)})
             return
-        os.makedirs(os.path.dirname(MODEL_PATH), exist_ok=True)
-        model.save(MODEL_PATH)
+        os.makedirs(os.path.dirname(self.model_path), exist_ok=True)
+        model.save(self.model_path)
         self.model = model
         print("Trained model: accuracy %s on %s" % (self._pct(acc), model.n_trials))
         await self.broadcast({"type": "trained", "ok": True, "accuracy": acc, "trials": model.n_trials})
@@ -439,15 +564,22 @@ class Bridge:
 
 def main():
     ap = argparse.ArgumentParser(description="NeuroHand EEG bridge")
-    ap.add_argument("--source", choices=["synthetic", "chords", "lsl", "custom"], default="synthetic",
-                    help="chords = NPG Lite via Upside Down Labs Chords (an LSL stream)")
+    ap.add_argument("--source", choices=["synthetic", "replay", "chords", "lsl", "custom"], default="synthetic",
+                    help="replay = real EEG from a public dataset, no headset; "
+                         "chords = NPG Lite via Upside Down Labs Chords (an LSL stream)")
+    ap.add_argument("--subject", type=int, default=1, help="replay: which person in the dataset, 1-9")
+    ap.add_argument("--data-dir", default=None, help="replay: folder with the B0nT.mat / B0nE.mat files")
+    ap.add_argument("--no-pretrain", action="store_true",
+                    help="replay: start without an AI, so you calibrate from the website first")
     ap.add_argument("--pick", default=None, help="stream channel numbers to use as C3,Cz,C4, e.g. 1,2,3")
     ap.add_argument("--channels", default="C3,Cz,C4", help="channel names to use, comma separated")
     ap.add_argument("--port", type=int, default=8765)
     a = ap.parse_args()
     try:
         pick = [int(x) for x in a.pick.split(",")] if a.pick else None
-        asyncio.run(Bridge(a.source, [c.strip() for c in a.channels.split(",")], a.port, pick).run())
+        bridge = Bridge(a.source, [c.strip() for c in a.channels.split(",")], a.port, pick,
+                        subject=a.subject, data_dir=a.data_dir, pretrain=not a.no_pretrain)
+        asyncio.run(bridge.run())
     except KeyboardInterrupt:
         print("\nStopped.")
 

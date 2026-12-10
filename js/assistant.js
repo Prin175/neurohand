@@ -603,7 +603,8 @@
       if (liveOn) {
         const st = L.status;
         $('live-state').className = 'status ' + (L.connected ? 'ok' : 'off');
-        $('live-text').textContent = !L.connected ? 'EEG bridge not running' : st && st.model ? 'Live EEG · AI ' + Math.round(st.accuracy * 100) + '%' : 'Live EEG · needs calibration';
+        const srcName = st && st.source === 'replay' ? 'Replay EEG' : 'Live EEG';
+        $('live-text').textContent = !L.connected ? 'EEG bridge not running' : st && st.model ? srcName + ' · AI ' + Math.round(st.accuracy * 100) + '%' : srcName + ' · needs calibration';
         $('live-q').hidden = !L.connected;
         const cb = $('calib-open');
         cb.hidden = !L.connected;

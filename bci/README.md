@@ -24,6 +24,36 @@ python bci/bridge.py --source synthetic
 
 This makes fake EEG that reacts to the cues, so you can test everything now.
 
+## 2b. Use real EEG without a headset (replay)
+
+```
+python bci/bridge.py --source replay
+```
+
+This plays back **real brain recordings** from a public research dataset,
+**BCI Competition IV 2b**: 9 people imagining squeezing their left or right hand, recorded at
+**C3, Cz and C4** (250 Hz), the same places NeuroHand uses, on 5 different days.
+
+- The first time, it downloads the person's two files (about 20–40 MB each) into `bci/data/public/`.
+  If the download is blocked, get `B01T.mat` and `B01E.mat` from
+  http://bnci-horizon-2020.eu/database/data-sets/004-2014/ in a browser, put them in that
+  folder (or anywhere, then add `--data-dir FOLDER`) and run again.
+- When the website shows **Left hand**, a real left-hand trial is played, lined up so the
+  person's real cue matches the website's "Imagine squeezing" moment. Between trials, the
+  quiet part of real trials (before the cue) is played.
+- The AI is trained at start-up on recording **days 1–3** and the bridge prints its accuracy
+  on **days 4–5**, which it has never seen. That number is the honest result for your report.
+- Want to show calibration too? Start with `--no-pretrain`, then press **Calibrate** on the
+  website. Calibration plays trials from days 1–3; training sessions play days 4–5.
+- Try other people with `--subject 2` … `--subject 9`. Accuracy differs a lot between people,
+  just like with a real headset.
+- The website shows **Replay EEG** instead of Live EEG, so nobody mistakes it for a live
+  recording. Replay models and recordings are saved separately (`bci/models/replay_s1.pkl`,
+  `bci/data/replay/`) and never mix with your own headset's.
+
+Dataset: Leeb R, Brunner C, Müller-Putz G, Schlögl A, Pfurtscheller G. *BCI Competition 2008 –
+Graz data set B.* Graz University of Technology. Cite it if you use it in your report.
+
 ## 3. Use the website
 
 The bridge only works with the website on **this computer**: open your GitHub Pages site,
@@ -98,7 +128,7 @@ Every calibration is saved in `bci/data/`. To train one model from all of them:
 ```
 python bci/train.py
 python bci/train.py --demo        # check the pipeline with fake data
-python bci/train.py --public 1    # try public dataset BCI Competition IV 2b (pip install moabb)
+python bci/train.py --public 1    # real EEG, BCI Competition IV 2b: train days 1-3, test days 4-5
 ```
 
 ## How the AI works

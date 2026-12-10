@@ -2,8 +2,8 @@
 
     python train.py                 # retrain from every calibration file in bci/data/
     python train.py --demo          # quick check with generated fake EEG
-    python train.py --public 1      # try BCI Competition IV 2b (C3, Cz, C4), subject 1
-                                    # needs: pip install moabb
+    python train.py --public 1      # real EEG from BCI Competition IV 2b (C3, Cz, C4), subject 1:
+                                    # trains on days 1-3, tests on unseen days 4-5
 
 The bridge already trains automatically at the end of each calibration. Use this
 script to retrain from several calibration sessions at once.
@@ -17,6 +17,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from bci_core import train  # noqa: E402
+
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(HERE, "data")
@@ -60,20 +61,13 @@ def demo_data(n_per_class=40, fs=250, seed=1):
     return np.array(epochs), np.array(labels), fs, ["C3", "Cz", "C4"]
 
 
-def public_data(subject):
-    try:
-        from moabb.paradigms import LeftRightImagery
-        try:
-            from moabb.datasets import BNCI2014_004 as Dataset
-        except ImportError:
-            from moabb.datasets import BNCI2014004 as Dataset
-    except ImportError:
-        sys.exit("This option needs MOABB: pip install moabb")
-    paradigm = LeftRightImagery(resample=250)
-    X, y, _ = paradigm.get_data(dataset=Dataset(), subjects=[subject])
-    X = X * 1e6                                # volts -> microvolts
-    labels = np.array([0 if v.startswith("left") else 1 for v in y])
-    return X[:, :, int(0.5 * 250):int(3.5 * 250)], labels, 250, ["C3", "Cz", "C4"]
+def public_data(subject, folder=None):
+    """BCI Competition IV 2b: train on recording days 1-3, keep days 4-5 for testing."""
+    import public_eeg
+    d = public_eeg.load_subject(subject, folder or public_eeg.DEFAULT_DIR)
+    X, y = public_eeg.imagery_epochs(d, "T")
+    Xe, ye = public_eeg.imagery_epochs(d, "E")
+    return X, y, d["fs"], d["channels"], (Xe, ye)
 
 
 def main():
@@ -81,13 +75,15 @@ def main():
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--demo", action="store_true", help="use generated fake EEG")
     g.add_argument("--public", type=int, metavar="SUBJECT", help="use BCI Competition IV 2b, subject 1-9")
+    ap.add_argument("--data-dir", default=None, help="--public: folder with the B0nT.mat / B0nE.mat files")
     ap.add_argument("--no-save", action="store_true", help="only report accuracy")
     a = ap.parse_args()
 
+    test = None
     if a.demo:
         X, y, fs, ch = demo_data()
     elif a.public:
-        X, y, fs, ch = public_data(a.public)
+        X, y, fs, ch, test = public_data(a.public, a.data_dir)
     else:
         X, y, fs, ch = load_calibrations()
 
@@ -95,6 +91,10 @@ def main():
           % (len(y), (y == 0).sum(), (y == 1).sum(), fs, ", ".join(ch)))
     model, acc = train(X, y, fs, ch)
     print("Cross-validated accuracy: %d%%  (50%% = guessing)" % round(100 * acc))
+    if test is not None and len(test[1]):
+        import public_eeg
+        print("Accuracy on %d unseen trials from later days: %d%%"
+              % (len(test[1]), round(100 * public_eeg.test_accuracy(model, *test))))
 
     if a.no_save or a.demo or a.public:
         print("Model not saved (only calibration data from your own headset is saved).")
