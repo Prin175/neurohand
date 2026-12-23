@@ -181,6 +181,9 @@ input[type="range"] { accent-color: var(--teal); width: 100%; }
 .logo { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1rem; color: var(--ink); text-decoration: none !important; letter-spacing: -0.01em; }
 .logo-mark { width: 28px; height: 28px; border-radius: 7px; background: var(--btn); color: var(--btn-ink); display: grid; place-items: center; }
 .logo-mark .icon { width: 17px; height: 17px; stroke-width: 2.2; }
+.logo-img { height: 32px; width: auto; display: block; flex: none; }
+:root[data-theme="dark"] .logo-img, :root[data-nh-theme="dark"] .logo-img { filter: brightness(0) invert(1); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]):not([data-nh-theme]) .logo-img { filter: brightness(0) invert(1); } }
 .site-nav { display: flex; gap: 26px; margin-inline: auto; }
 .site-nav a { color: var(--ink-2); font-size: 0.875rem; font-weight: 500; }
 .site-nav a:hover, .site-nav a[aria-current="page"] { color: var(--ink); text-decoration: none; }
