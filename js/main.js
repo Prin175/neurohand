@@ -8,7 +8,7 @@
   const getPref = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
   const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } };
   // Unknown or removed theme names fall back to the default, Navy & Cream
-  const normTheme = (t) => (t === 'system' || /^(light|dark|navy|sunflower|peach)$/.test(t || '') ? t : 'navy');
+  const normTheme = (t) => (t === 'system' || /^(light|dark|navy|peach)$/.test(t || '') ? t : 'navy');
   const applyTheme = (t) => { t = normTheme(t); if (t === 'system') root.removeAttribute('data-nh-theme'); else root.setAttribute('data-nh-theme', t); };
   const applySize = (v) => root.classList.toggle('large-text', v === 'large');
   applyTheme(getPref('nh.theme', 'navy'));

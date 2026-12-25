@@ -933,13 +933,6 @@ button.day.is-today[aria-pressed="true"] { border-color: var(--teal); box-shadow
 .theme-group { grid-column: 1 / -1; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); margin-top: 6px; }
 .theme-group:first-child { margin-top: 0; }
 
-:root[data-nh-theme="sunflower"] { --bg: #f4f2e2; --bg-app: #eceddd; --surface: #fdfbf5; --surface-2: #f0efe0; --line: #e4dfcf; --line-strong: #d1ccbc; --ink: #2a2414; --ink-2: #5e5848; --ink-3: #706a5d; --teal: #1f6f6a; --teal-strong: #185753; --teal-soft: #e1e6d7; --teal-line: #98b9ae; --btn: #2a2414; --btn-ink: #ffffff; --on-teal: #ffffff; --note: #8a5a2e; --ok: #2c7549; --warn: #8d5c0e; --bad: #a8372a; --ok-soft: #e3f0e6; --warn-soft: #f4e6ca; --bad-soft: #f7ddd6; --trace: #827c6c; --focus: #1f6f6a; color-scheme: light; }
-.theme-prev.sunflower { background: #eceddd; }
-.theme-prev.sunflower .tp-side { background: #fdfbf5; border-right: 1px solid #e4dfcf; }
-.theme-prev.sunflower .tp-bar { background: #2a2414; }
-.theme-prev.sunflower .tp-card { background: #fdfbf5; border: 1px solid #e4dfcf; }
-.theme-prev.sunflower .tp-card.short { background: #e1e6d7; border-color: #98b9ae; }
-
 :root[data-nh-theme="peach"] { --bg: #f6ece5; --bg-app: #ede4e1; --surface: #fef9f6; --surface-2: #f2e8e3; --line: #e4dad6; --line-strong: #cfc8c7; --ink: #17223f; --ink-2: #50566a; --ink-3: #62636d; --teal: #1f3d73; --teal-strong: #18305a; --teal-soft: #e2dbdb; --teal-line: #99a0b4; --btn: #17223f; --btn-ink: #ffffff; --on-teal: #ffffff; --note: #8a5a2e; --ok: #2c7549; --warn: #8d5c0e; --bad: #a8372a; --ok-soft: #e3f0e6; --warn-soft: #f4e6ca; --bad-soft: #f7ddd6; --trace: #787986; --focus: #1f3d73; color-scheme: light; }
 .theme-prev.peach { background: #ede4e1; }
 .theme-prev.peach .tp-side { background: #fef9f6; border-right: 1px solid #e4dad6; }

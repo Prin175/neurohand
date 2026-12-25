@@ -297,7 +297,6 @@
     'Slate & Sky': 'หินชนวนและฟ้า',
     'Automatic': 'อัตโนมัติ',
     'Rose': 'โรส',
-    'Cream & Teal': 'ครีมและเขียวน้ำทะเล',
     'Terracotta & Olive': 'ดินเผาและมะกอก',
     'Mint': 'มินต์',
     'Indigo Night': 'คราม',
