@@ -9,13 +9,19 @@
   let ws = null, timer = 0;
   const changed = () => document.dispatchEvent(new CustomEvent('nh:live'));
 
-  live.ready = () => live.enabled && live.connected && !!(live.status && live.status.model);
+  const hand = () => (NH.getHand ? NH.getHand() : null);
+  // Ready when the bridge has an AI for the hand being trained
+  live.ready = () => live.enabled && live.connected && !!(live.status && live.status.model && live.status.hand === hand());
+  // Tell the bridge which hand is trained, so it loads (or, for replay, trains) that hand's AI
+  let sentHand = null;
+  const sendHand = () => { const h = hand(); if (h && h !== sentHand && ws && ws.readyState === 1) { sentHand = h; live.send({ type: 'hand', hand: h }); } };
+  document.addEventListener('nh:change', sendHand);
   live.send = (obj) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); };
 
   function connect() {
     clearTimeout(timer);
     try { ws = new WebSocket('ws://localhost:8765'); } catch (e) { timer = setTimeout(connect, 3000); return; }
-    ws.onopen = () => { live.connected = true; live.send({ type: 'hello' }); changed(); };
+    ws.onopen = () => { live.connected = true; sentHand = hand(); live.send({ type: 'hello', hand: sentHand }); changed(); };
     ws.onmessage = (ev) => {
       let m;
       try { m = JSON.parse(ev.data); } catch (e) { return; }

@@ -27,6 +27,9 @@
   const avg = (arr) => { const v = arr.filter((x) => x != null && !isNaN(x)); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
   const overall = (s) => avg([s.left, s.right]);
   NH.today = today; NH.iso = iso; NH.fromIso = fromIso; NH.overall = overall;
+  // The hand a session trained (older records may have both hands)
+  const recHand = (s) => s.hand || (s.left != null && s.right == null ? 'left' : s.right != null && s.left == null ? 'right' : null);
+  NH.recHand = recHand;
   NH.longDate = (d) => DAY_LONG[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()];
   NH.shortDate = (d) => DAY_SHORT[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()].slice(0, 3);
 
@@ -60,7 +63,12 @@
   NH.getHistory = () => store.get('nh.history', []);
   const setHistory = (h) => store.set('nh.history', h);
   NH.completeOnboarding = () => { store.set('nh.onboard', { date: iso(today()), consent: true, demo: false }); setHistory([]); store.del('nh.checkin'); };
-  NH.resetAll = () => ['nh.history', 'nh.onboard', 'nh.checkin', 'nh.demo.signal', 'nh.plan', 'nh.done'].forEach(store.del);
+  NH.resetAll = () => ['nh.history', 'nh.onboard', 'nh.checkin', 'nh.demo.signal', 'nh.plan', 'nh.done', 'nh.hand'].forEach(store.del);
+
+  // The hand being trained. After a stroke usually one hand is weak, so training uses only that hand.
+  NH.getHand = () => { const h = store.get('nh.hand', null); return h === 'left' || h === 'right' ? h : null; };
+  NH.setHand = (h) => { store.set('nh.hand', h); document.dispatchEvent(new CustomEvent('nh:change')); };
+  NH.handName = (h) => (h === 'left' ? 'Left hand' : h === 'right' ? 'Right hand' : '');
 
   // DEMO DATA: eight earlier sessions on Mon/Wed/Fri, ending before today.
   NH.loadDemo = () => {
@@ -71,7 +79,9 @@
       [60, 56, 'good', 'good', 20, 6], [62, 60, 'good', 'fair', 20, 6], [66, 62, 'good', 'good', 20, 6],
       [70, 64, 'good', 'good', 30, 8], [72, 66, 'good', 'good', 30, 8]
     ];
-    setHistory(rows.map((r, i) => ({ date: dates[i], left: r[0], right: r[1], feeling: r[2], signal: r[3], trials: r[4], minutes: r[5], stopped: false, demo: true })));
+    const hand = NH.getHand() || 'left';
+    if (!NH.getHand()) store.set('nh.hand', hand);
+    setHistory(rows.map((r, i) => ({ date: dates[i], hand, left: hand === 'left' ? r[1] : null, right: hand === 'right' ? r[1] : null, feeling: r[2], signal: r[3], trials: r[4], minutes: r[5], stopped: false, demo: true })));
     store.set('nh.onboard', { date: dates[0], consent: true, demo: true });
     store.del('nh.checkin');
   };
@@ -151,7 +161,7 @@
     h.forEach((s) => { if (feelings[s.feeling] != null) feelings[s.feeling]++; });
 
     return {
-      history: h, levelIndex: li, level, atLevel, changes, next, hands, valid,
+      history: h, levelIndex: li, level, atLevel, changes, next, hands, valid, hand: NH.getHand(),
       recentAvg, prevAvg, baseAvg,
       trend: prevAvg == null || recentAvg == null ? null : recentAvg - prevAvg >= 3 ? 'up' : prevAvg - recentAvg >= 3 ? 'down' : 'flat',
       consistency: sd == null ? null : sd < 4 ? 'steady' : 'varies',
@@ -166,8 +176,6 @@
   NH.insights = (a) => {
     const out = [];
     if (!a.history.length) return ['No sessions yet.'];
-    const [L, R] = a.hands;
-    if (L.recent != null && R.recent != null && Math.abs(L.recent - R.recent) >= 4) out.push('Your ' + (L.recent > R.recent ? 'right' : 'left') + ' hand gets extra practice.');
     if (a.baseAvg != null && a.recentAvg != null && a.valid.length >= 4) {
       const ch = a.recentAvg - a.baseAvg;
       if (ch >= 3) out.push('Up from ' + a.baseAvg + '% to ' + a.recentAvg + '%.');
@@ -216,7 +224,7 @@
     const r = {
       state: 'train', a, level: L, feeling, week,
       sets: L.sets, trialsPerSet: L.trialsPerSet, restSeconds: L.restSeconds, minutes: L.minutes,
-      mix: { left: 0.5, right: 0.5 }, focus: '', focusDetail: '', summary: '', reasons: [], notices: []
+      hand: NH.getHand(), focus: '', focusDetail: '', summary: '', reasons: [], notices: []
     };
     const LIM = NH.LIMITS;
     const limitsReason = 'Your plan stays within fixed safety limits.';
@@ -260,23 +268,12 @@
       r.summary = 'Session ' + (a.atLevel.filter((x) => !x.stopped).length + 1) + ' of 3';
       r.reasons.push('3 short sessions find your starting point.');
     } else {
-      const [Lh, Rh] = a.hands;
-      const gap = Lh.recent != null && Rh.recent != null ? Lh.recent - Rh.recent : 0;
-      if (Math.abs(gap) >= 4) {
-        const weak = gap > 0 ? 'right' : 'left';
-        r.mix = weak === 'right' ? { left: 0.4, right: 0.6 } : { left: 0.6, right: 0.4 };
-        r.focus = (weak === 'right' ? 'Right' : 'Left') + ' hand';
-        r.focusDetail = 'More ' + weak + '-hand trials';
-        r.summary = 'More ' + weak + '-hand practice.';
-      } else {
-        r.focus = 'Both hands';
-        r.focusDetail = 'Equal left and right';
-        r.summary = '';
-      }
-      r.reasons.push('Recent: left ' + Lh.recent + '%, right ' + Rh.recent + '%.');
-      const lastChange = a.changes[a.changes.length - 1];
+      r.focus = r.hand ? NH.handName(r.hand) : 'Choose a hand';
+      const hd = a.hands.find((x) => x.hand === r.hand);
+      if (hd && hd.recent != null) r.reasons.push('Recent: ' + r.hand + ' hand ' + hd.recent + '%.');
       r.reasons.push('Level: ' + L.name + '.');
     }
+    if (!r.hand) r.reasons.push('Choose the hand to train on the Training page.');
 
     // How the user feels
     if (feeling === 'tired') {
@@ -370,6 +367,13 @@
     });
     sync();
     document.addEventListener('nh:change', sync);
+    // Hand choice (Training page and the guide)
+    const syncHand = () => document.querySelectorAll('input[name="train-hand"]').forEach((inp) => { inp.checked = inp.value === NH.getHand(); });
+    document.querySelectorAll('input[name="train-hand"]').forEach((inp) => {
+      inp.addEventListener('change', () => { if (inp.checked) NH.setHand(inp.value); });
+    });
+    syncHand();
+    document.addEventListener('nh:change', syncHand);
     document.querySelectorAll('[data-demo]').forEach((el) => { el.hidden = NH.HARDWARE_CONNECTED; });
     const sig = NH.getSignal();
     document.querySelectorAll('[data-signal]').forEach((el) => { const q = sig[el.dataset.signal]; el.textContent = q; el.className = 'q-' + q; });
@@ -464,13 +468,13 @@
       $('week-this').disabled = start.getTime() === thisWeek;
 
       // Analysis
-      const [Lh, Rh] = a.hands;
       const fmt = (v) => (v == null ? '–' : v + '%');
       const delta = (h) => (h.recent == null || h.base == null || a.valid.length < 4 ? '' : '<small>' + (h.recent - h.base >= 0 ? '+' : '') + (h.recent - h.base) + ' since start</small>');
+      const Hh = a.hands.find((x) => x.hand === a.hand);
       $('analysis-stats').innerHTML =
         '<div class="stat"><div class="k">Sessions</div><div class="v">' + a.history.length + '</div></div>' +
-        '<div class="stat"><div class="k">Left hand</div><div class="v">' + fmt(Lh.recent) + '</div><div class="s">' + (delta(Lh) || '') + '</div></div>' +
-        '<div class="stat"><div class="k">Right hand</div><div class="v">' + fmt(Rh.recent) + '</div><div class="s">' + (delta(Rh) || '') + '</div></div>';
+        '<div class="stat"><div class="k">Trained hand</div><div class="v">' + (a.hand ? NH.handName(a.hand) : '–') + '</div></div>' +
+        '<div class="stat"><div class="k">Recent</div><div class="v">' + fmt(Hh ? Hh.recent : a.recentAvg) + '</div><div class="s">' + (Hh ? delta(Hh) : '') + '</div></div>';
       $('analysis-list').innerHTML = NH.insights(a).map((x) => '<li>' + x + '</li>').join('');
     };
     // Details for the selected day
@@ -482,9 +486,10 @@
       let body;
       if (rec) {
         const pct = (v) => (v == null ? '\u2013' : v + '%');
+        const rh = recHand(rec);
         body = '<dl class="plan-stats">' +
-          '<div><dt>Left hand</dt><dd>' + pct(rec.left) + '</dd></div>' +
-          '<div><dt>Right hand</dt><dd>' + pct(rec.right) + '</dd></div>' +
+          '<div><dt>Hand</dt><dd>' + (rh ? NH.handName(rh) : '\u2013') + '</dd></div>' +
+          '<div><dt>Recognized</dt><dd>' + pct(overall(rec)) + '</dd></div>' +
           '<div><dt>Time</dt><dd>' + (rec.minutes || '\u2013') + ' min</dd></div></dl>' +
           '<ul class="dd-facts"><li><span>Check-in</span>' + (FEEL[rec.feeling] || '\u2013') + '</li><li><span>Signal</span><span class="q-' + rec.signal + '">' + rec.signal + '</span></li></ul>';
       } else {
@@ -569,15 +574,15 @@
         (last ? '<text class="val" x="' + Math.min(x(last.i), 610).toFixed(1) + '" y="' + (y(last.v) - 12).toFixed(1) + '" text-anchor="end">' + last.v + '%</text>' : '');
       $('acc-chart').setAttribute('aria-label', 'Recognition by session, from ' + good[0].v + '% in session 1 to ' + last.v + '% in session ' + (last.i + 1));
 
-      // Left and right: starting check vs recent
-      $('lr').innerHTML = a.hands.map((hd) =>
+      // The trained hand(s): starting check vs recent
+      $('lr').innerHTML = a.hands.filter((hd) => hd.recent != null || hd.base != null).map((hd) =>
         '<div class="lr-hand"><div class="lr-top"><strong>' + (hd.hand === 'left' ? 'Left' : 'Right') + ' hand</strong><span class="tnum">' + (hd.recent == null ? '–' : hd.recent + '%') + '</span></div>' +
         '<div class="lr-bars"><div class="row"><span>Recent</span><div class="meter"><i style="width:' + (hd.recent || 0) + '%"></i></div><span class="tnum">' + (hd.recent == null ? '–' : hd.recent + '%') + '</span></div>' +
         '<div class="row"><span>At start</span><div class="meter base"><i style="width:' + (hd.base || 0) + '%"></i></div><span class="tnum">' + (hd.base == null ? '–' : hd.base + '%') + '</span></div></div></div>').join('');
 
       // History table (newest first)
       histBody.innerHTML = h.map((s, i) => ({ s, n: i + 1 })).reverse().map(({ s, n }) =>
-        '<tr data-row="' + n + '"><td><strong>Session ' + n + '</strong>' + (s.stopped ? ' <span class="chip warn">Stopped early</span>' : '') + (s.signal === 'poor' ? ' <span class="chip bad">Poor signal</span>' : '') + '</td><td>' + NH.shortDate(fromIso(s.date)) + '</td><td class="r tnum">' + (s.left == null ? '–' : s.left + '%') + '</td><td class="r tnum">' + (s.right == null ? '–' : s.right + '%') + '</td><td class="r tnum"><strong>' + (overall(s) == null ? '–' : overall(s) + '%') + '</strong></td><td class="r tnum">' + (s.minutes || '–') + ' min</td></tr>').join('');
+        '<tr data-row="' + n + '"><td><strong>Session ' + n + '</strong>' + (s.stopped ? ' <span class="chip warn">Stopped early</span>' : '') + (s.signal === 'poor' ? ' <span class="chip bad">Poor signal</span>' : '') + '</td><td>' + NH.shortDate(fromIso(s.date)) + '</td><td>' + (recHand(s) ? NH.handName(recHand(s)) : '–') + '</td><td class="r tnum"><strong>' + (overall(s) == null ? '–' : overall(s) + '%') + '</strong></td><td class="r tnum">' + (s.minutes || '–') + ' min</td></tr>').join('');
     }
   }
 
@@ -591,10 +596,13 @@
       const L = NH.live;
       const liveOn = !!(L && L.enabled);
       const liveBlocked = liveOn && !L.ready();
-      ['sim-open', 'start-btn'].forEach((id) => { const b = $(id); if (b) b.disabled = blocked || needCheckin || liveBlocked; });
+      const needHand = !r.hand;
+      // Which hand to train: chosen once, changed any time before a session
+      $('hand-pick').hidden = r.state === 'onboard';
+      ['sim-open', 'start-btn'].forEach((id) => { const b = $(id); if (b) b.disabled = blocked || needCheckin || liveBlocked || needHand; });
       // Practice: see the scene any time (not saved), but never when the person feels unwell
       const pb = $('practice-open');
-      if (pb) { pb.hidden = r.state === 'onboard' || r.state === 'rest' || liveBlocked; pb.disabled = false; }
+      if (pb) { pb.hidden = r.state === 'onboard' || r.state === 'rest' || liveBlocked; pb.disabled = needHand; }
       // Live headset status
       $('sim-strip').hidden = liveOn;
       $('live-strip').hidden = !liveOn;
@@ -604,17 +612,19 @@
         const st = L.status;
         $('live-state').className = 'status ' + (L.connected ? 'ok' : 'off');
         const srcName = st && st.source === 'replay' ? 'Replay EEG' : 'Live EEG';
-        $('live-text').textContent = !L.connected ? 'EEG bridge not running' : st && st.model ? srcName + ' · AI ' + Math.round(st.accuracy * 100) + '%' : srcName + ' · needs calibration';
+        const aiOk = st && st.model && st.hand === r.hand;
+        $('live-text').textContent = !L.connected ? 'EEG bridge not running' : aiOk ? srcName + ' · AI ' + Math.round(st.accuracy * 100) + '%' : srcName + ' · needs calibration';
         $('live-q').hidden = !L.connected;
         const cb = $('calib-open');
         cb.hidden = !L.connected;
-        cb.textContent = st && st.model ? 'Recalibrate' : 'Calibrate';
-        cb.disabled = needCheckin || r.state === 'rest';
+        cb.textContent = aiOk ? 'Recalibrate' : 'Calibrate';
+        cb.disabled = needCheckin || needHand || r.state === 'rest';
       }
       tc.querySelector('[data-checkin]').hidden = ['onboard', 'rest-day', 'done'].includes(r.state);
       $('tc-plan').hidden = blocked || needCheckin;
       $('tc-block').hidden = !blocked;
       $('tc-need').hidden = !needCheckin || blocked;
+      $('hand-need').hidden = !needHand || blocked;
       if (!blocked) {
         $('tc-plan').textContent = r.focus + ' · ' + r.sets + ' × ' + r.trialsPerSet + ' · ' + r.minutes + ' min';
       } else if (r.state === 'onboard') {
@@ -663,7 +673,8 @@
     const handsEl = { left: $('pr-left'), right: $('pr-right') };
     let timer = 0;
     btn.addEventListener('click', () => {
-      const order = ['left', 'right', 'left'];
+      const h = NH.getHand() || 'left';
+      const order = [h, h, h];
       let k = 0;
       btn.disabled = true;
       const run = () => {

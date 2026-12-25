@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20261225a">
+  <link rel="stylesheet" href="css/style.css?v=20261225b">
   <link rel="icon" type="image/svg+xml" href="assets/logo/neurohand-favicon.svg">
 </head>
 <body class="in-app">
@@ -50,23 +50,24 @@
           <div class="notice warn" id="tc-block" role="status" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg><div id="tc-block-text"></div></div>
         </section>
         <section class="card start-card">
-          <div class="hands">
-              <div class="hand-wrap">
-                <svg class="hand" viewBox="0 0 120 150" aria-hidden="true"><g>
+          <fieldset class="hand-pick" id="hand-pick">
+            <legend>Which hand do you want to train?</legend>
+            <p class="hint">Choose the weaker hand, the one that is harder to move. Every trial uses only this hand.</p>
+            <div class="hand-pick-opts">
+              <label class="hand-opt"><input type="radio" name="train-hand" value="left"><span class="hand-wrap"><svg class="hand" viewBox="0 0 120 150" aria-hidden="true"><g>
                   <rect class="part finger" x="18" y="38" width="15" height="52" rx="7.5"/><rect class="part finger" x="35" y="20" width="16" height="70" rx="8"/>
                   <rect class="part finger" x="53" y="12" width="16" height="78" rx="8"/><rect class="part finger" x="71" y="20" width="16" height="70" rx="8"/>
                   <g transform="rotate(32 92 118)"><rect class="part thumb" x="86" y="74" width="16" height="46" rx="8"/></g>
-                  <rect class="part" x="32" y="126" width="44" height="22" rx="6"/><rect class="part" x="16" y="70" width="76" height="64" rx="20"/></g></svg>
-                <span>Left</span></div>
-              <div class="hand-wrap">
-                <svg class="hand" viewBox="0 0 120 150" aria-hidden="true"><g transform="translate(120 0) scale(-1 1)">
+                  <rect class="part" x="32" y="126" width="44" height="22" rx="6"/><rect class="part" x="16" y="70" width="76" height="64" rx="20"/></g></svg><span>Left hand</span></span></label>
+              <label class="hand-opt"><input type="radio" name="train-hand" value="right"><span class="hand-wrap"><svg class="hand" viewBox="0 0 120 150" aria-hidden="true"><g transform="translate(120 0) scale(-1 1)">
                   <rect class="part finger" x="18" y="38" width="15" height="52" rx="7.5"/><rect class="part finger" x="35" y="20" width="16" height="70" rx="8"/>
                   <rect class="part finger" x="53" y="12" width="16" height="78" rx="8"/><rect class="part finger" x="71" y="20" width="16" height="70" rx="8"/>
                   <g transform="rotate(32 92 118)"><rect class="part thumb" x="86" y="74" width="16" height="46" rx="8"/></g>
-                  <rect class="part" x="32" y="126" width="44" height="22" rx="6"/><rect class="part" x="16" y="70" width="76" height="64" rx="20"/></g></svg>
-                <span>Right</span></div>
+                  <rect class="part" x="32" y="126" width="44" height="22" rx="6"/><rect class="part" x="16" y="70" width="76" height="64" rx="20"/></g></svg><span>Right hand</span></span></label>
             </div>
+          </fieldset>
           <p class="tc-plan" id="tc-plan" hidden></p>
+          <p class="hint" id="hand-need" hidden>Choose a hand to start.</p>
           <p class="hint" id="tc-need">Check in to start.</p>
           <button class="btn btn-primary btn-lg" id="sim-open" type="button"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>Start session</button>
           <p class="hint">Opens full screen. Pause or stop anytime.</p>
@@ -115,10 +116,10 @@
     <div class="sim-foot"><div class="sim-meter"><i id="sim-conf"></i></div><span>Tap to pause</span></div>
   </div>
   <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.min.js"}}</script>
-  <script type="module" src="js/scene3d.js?v=20261225a"></script>
-  <script src="js/live.js?v=20261225a"></script>
-  <script src="js/assistant.js?v=20261225a"></script>
-  <script src="js/main.js?v=20261225a"></script>
-  <script src="js/i18n.js?v=20261225a"></script>
+  <script type="module" src="js/scene3d.js?v=20261225b"></script>
+  <script src="js/live.js?v=20261225b"></script>
+  <script src="js/assistant.js?v=20261225b"></script>
+  <script src="js/main.js?v=20261225b"></script>
+  <script src="js/i18n.js?v=20261225b"></script>
 </body>
 </html>

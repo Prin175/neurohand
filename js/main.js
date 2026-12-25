@@ -116,7 +116,7 @@
     });
 
     $('export-btn').addEventListener('click', () => {
-      const lines = [['Session', 'Date', 'Left', 'Right', 'Overall', 'Duration']]
+      const lines = [['Session', 'Date', 'Hand', 'Recognized', 'Duration']]
         .concat(rows.filter((r) => !r.hidden).map((r) => Array.from(r.cells).map((c) => c.textContent.trim())));
       const blob = new Blob([lines.map((l) => l.join(',')).join('\n')], { type: 'text/csv' });
       const a = document.createElement('a');
@@ -150,17 +150,18 @@
   // Phase lengths in ms: rest (fixation), cue, imagery, feedback
   const T = { rest: 2000, cue: 1200, imagery: 3500, feedback: 1600 };
   let raf = 0, paused = false, phase = 'rest', phaseStart = 0, pausedAt = 0, restTimer = 0;
-  let plan = { sets: 2, trialsPerSet: 10, restSeconds: 60, mix: { left: 0.5, right: 0.5 } };
-  let set = 1, trial = 1, hits = 0, total = 0, side = 'left', willHit = true, peak = 0, startedAt = 0, recorded = false;
+  // One hand at a time: every trial uses the hand chosen on the Training page (the weaker hand).
+  // Calibration mixes "imagine" trials with "relax" trials so the AI learns imagery vs rest.
+  let plan = { sets: 2, trialsPerSet: 10, restSeconds: 60 };
+  let set = 1, trial = 1, hits = 0, total = 0, hand = 'left', side = 'left', willHit = true, peak = 0, startedAt = 0, recorded = false;
   // Live headset: the hand follows the AI's output from bci/bridge.py. Calibration records labelled trials without feedback.
   const live = () => window.NH && NH.live && NH.live.enabled;
   let mode = 'session', order = [], probs = [], lastSeq = 0, liveOut = 0;
-  const byHand = { left: { hits: 0, total: 0 }, right: { hits: 0, total: 0 } };
 
   const setClose = (el, c) => el.querySelector('.sim-hand').style.setProperty('--c', c.toFixed(3));
   const openHands = () => ['left', 'right'].forEach((s) => setClose(hands[s], 0));
   const updateCount = () => { count.textContent = (mode === 'calibration' ? 'Calibration · ' : mode === 'practice' ? 'Practice · ' : '') + 'Set ' + set + ' of ' + plan.sets + ' · Trial ' + trial + ' of ' + plan.trialsPerSet; };
-  const phaseText = () => ({ rest: 'Relax', cue: 'Get ready', imagery: 'Imagine squeezing', feedback: Math.round(peak * 100) + '%' }[phase]);
+  const phaseText = () => (side === 'rest' && phase !== 'rest' ? 'Keep your hand relaxed' : { rest: 'Relax', cue: 'Get ready', imagery: 'Imagine squeezing', feedback: Math.round(peak * 100) + '%' }[phase]);
 
   function enter(p, now) {
     phase = p; phaseStart = now;
@@ -169,11 +170,11 @@
       hands.left.classList.remove('cued'); hands.right.classList.remove('cued');
       conf.style.width = '0%';
     } else if (p === 'cue') {
-      side = mode === 'calibration' ? order[(set - 1) * plan.trialsPerSet + trial - 1] : (Math.random() < plan.mix.left ? 'left' : 'right');
+      side = mode === 'calibration' && order[(set - 1) * plan.trialsPerSet + trial - 1] === 'rest' ? 'rest' : hand;
       willHit = Math.random() < 0.78; peak = willHit ? 0.7 + Math.random() * 0.25 : 0.25 + Math.random() * 0.3;
-      cue.textContent = side === 'left' ? 'Left hand' : 'Right hand';
-      hands[side].classList.add('cued');
-      if (live()) NH.live.send({ type: 'cue', side, mode: mode === 'calibration' ? 'calibration' : 'feedback' });
+      cue.textContent = side === 'rest' ? 'Relax' : side === 'left' ? 'Left hand' : 'Right hand';
+      if (side !== 'rest') hands[side].classList.add('cued');
+      if (live()) NH.live.send({ type: 'cue', side, hand, mode: mode === 'calibration' ? 'calibration' : 'feedback' });
     } else if (p === 'imagery') {
       probs = []; liveOut = 0; lastSeq = live() ? NH.live.probSeq : 0;
       if (live()) NH.live.send({ type: 'imagery_start' });
@@ -183,8 +184,8 @@
         peak = probs.length ? probs.reduce((a, b) => a + b, 0) / probs.length : 0;
         willHit = peak >= 0.6;
       }
-      total++; byHand[side].total++;
-      if (willHit) { hits++; byHand[side].hits++; cue.textContent = 'Recognized'; cue.classList.add('hit'); } else { cue.textContent = 'Not recognized'; }
+      total++;
+      if (willHit) { hits++; cue.textContent = 'Recognized'; cue.classList.add('hit'); } else { cue.textContent = 'Not recognized'; }
     }
     sub.textContent = phaseText();
     updateCount();
@@ -197,9 +198,9 @@
     } else if (phase === 'imagery') {
       let out;
       if (live()) {
-        // Live output for the cued hand from the bridge (about 10 updates a second)
+        // Live output from the bridge: how likely the person is imagining the hand (about 10 updates a second)
         const lp = NH.live.prob;
-        if (lp && NH.live.probSeq !== lastSeq) { lastSeq = NH.live.probSeq; liveOut = lp[side]; if (t > 1000) probs.push(liveOut); }
+        if (lp && NH.live.probSeq !== lastSeq) { lastSeq = NH.live.probSeq; liveOut = lp.move; if (t > 1000) probs.push(liveOut); }
         out = liveOut;
       } else {
         // Simulated classifier output rises toward this trial's peak, with jitter
@@ -278,8 +279,8 @@
   function record(stopped) {
     if (recorded || !total || !window.NH || mode !== 'session') return;   // practice is never saved
     recorded = true;
-    const pct = (h) => (h.total ? Math.round((h.hits / h.total) * 100) : null);
-    NH.recordSession({ left: pct(byHand.left), right: pct(byHand.right), trials: total, minutes: Math.max(1, Math.round((Date.now() - startedAt) / 60000)), stopped });
+    const pct = total ? Math.round((hits / total) * 100) : null;
+    NH.recordSession({ hand, left: hand === 'left' ? pct : null, right: hand === 'right' ? pct : null, trials: total, minutes: Math.max(1, Math.round((Date.now() - startedAt) / 60000)), stopped });
   }
 
   function setPaused(p) {
@@ -300,24 +301,25 @@
   function open(kind) {
     mode = kind === 'calibration' || kind === 'practice' ? kind : 'session';
     const r = window.NH ? NH.recommend() : null;
+    hand = (window.NH && NH.getHand && NH.getHand()) || 'left';
     if (mode === 'calibration') {
-      // 2 sets of 20 trials, equal left and right in random order
-      plan = { sets: 2, trialsPerSet: 20, restSeconds: 60, mix: { left: 0.5, right: 0.5 } };
+      // 2 sets of 20 trials: half "imagine squeezing" the chosen hand, half "relax", in random order
+      plan = { sets: 2, trialsPerSet: 20, restSeconds: 60 };
       order = [];
       for (let s2 = 0; s2 < plan.sets; s2++) {
-        const block = Array.from({ length: plan.trialsPerSet }, (_, i) => (i % 2 ? 'right' : 'left'));
+        const block = Array.from({ length: plan.trialsPerSet }, (_, i) => (i % 2 ? 'rest' : 'move'));
         for (let i = block.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [block[i], block[j]] = [block[j], block[i]]; }
         order = order.concat(block);
       }
       NH.live.send({ type: 'calibration_reset' });
     } else if (mode === 'practice') {
       // A short look at the training scene; nothing is recorded
-      plan = { sets: 1, trialsPerSet: 6, restSeconds: 30, mix: { left: 0.5, right: 0.5 } };
-    } else if (r) plan = { sets: r.sets, trialsPerSet: r.trialsPerSet, restSeconds: r.restSeconds, mix: r.mix };
+      plan = { sets: 1, trialsPerSet: 6, restSeconds: 30 };
+    } else if (r) plan = { sets: r.sets, trialsPerSet: r.trialsPerSet, restSeconds: r.restSeconds };
     sim.classList.toggle('is-calibration', mode === 'calibration');
+    sim.dataset.hand = hand;
     sim.hidden = false; document.body.classList.add('sim-on'); panel.hidden = true; pauseBtn.disabled = false;
     set = 1; trial = 1; hits = 0; total = 0; paused = false; startedAt = Date.now(); recorded = false;
-    byHand.left = { hits: 0, total: 0 }; byHand.right = { hits: 0, total: 0 };
     pauseBtn.setAttribute('aria-pressed', 'false'); pauseBtn.querySelector('span').textContent = 'Pause';
     try { const p = sim.requestFullscreen && sim.requestFullscreen(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* fullscreen not allowed: overlay still fills the window */ }
     enter('rest', performance.now()); raf = requestAnimationFrame(tick);

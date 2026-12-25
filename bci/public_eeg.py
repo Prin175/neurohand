@@ -9,6 +9,8 @@ has five sessions recorded on different days:
 
 Every trial starts with a fixation cross; the left/right cue appears 3 s
 into the trial and the person imagines the movement until about 7.5 s.
+NeuroHand uses one hand at a time: that hand's imagery against the quiet
+part before the cue (see hand_epochs).
 
 Reference: Leeb R, Brunner C, Mueller-Putz G, Schloegl A, Pfurtscheller G.
 BCI Competition 2008 - Graz data set B. Graz University of Technology.
@@ -132,12 +134,33 @@ def imagery_epochs(data, which, start_s=0.5, length_s=3.0):
     return X, data["labels"][keep]
 
 
+def hand_epochs(data, which, hand, start_s=0.5, length_s=3.0):
+    """One hand against rest, as NeuroHand trains it.
+
+    For every trial of `hand` ("left" or "right"): the imagery part is a "move"
+    example (label 1) and the quiet fixation-cross part before the cue
+    (0-3 s, before anything appears) is a "rest" example (label 0).
+    `which` is "T", "E" or "all".
+    """
+    k = 0 if hand == "left" else 1
+    a = int((CUE_S + start_s) * FS)
+    b = a + int(length_s * FS)
+    r = int(length_s * FS)
+    keep = (data["labels"] == k) & (np.ones(len(data["trials"]), bool) if which == "all" else data["day"] == which)
+    X, y = [], []
+    for t, use in zip(data["trials"], keep):
+        if use:
+            X.append(t[:, a:b]); y.append(1)
+            X.append(t[:, :r]); y.append(0)
+    return np.array(X), np.array(y)
+
+
 def test_accuracy(model, X, y):
     """Accuracy on whole trials the model has never seen (window outputs averaged per trial)."""
     from bci_core import crop_windows
     correct = 0
     for ep, lab in zip(X, y):
         windows, _ = crop_windows(ep[np.newaxis], model.fs)
-        p_right = np.mean([model.predict_proba(w)["right"] for w in windows])
-        correct += int((p_right >= 0.5) == bool(lab))
+        p_move = np.mean([model.predict_proba(w)["move"] for w in windows])
+        correct += int((p_move >= 0.5) == bool(lab))
     return correct / max(1, len(y))

@@ -1,6 +1,11 @@
 # NeuroHand EEG bridge
 
-Connects a real EEG headset to the NeuroHand website and trains the left/right AI.
+Connects a real EEG headset to the NeuroHand website and trains the AI for **one hand**.
+
+After a stroke usually only one hand is weak, and the brain signal from the damaged side is
+often weaker and harder to read. So NeuroHand trains one hand at a time: the person picks that
+hand on the Training page, and the AI learns **"imagining squeezing this hand" vs. "resting"**,
+which is easier to recognise than left vs. right.
 
 ```
 Headset ──► bridge.py ──(ws://localhost:8765)──► NeuroHand website
@@ -39,16 +44,18 @@ This plays back **real brain recordings** from a public research dataset,
   http://bnci-horizon-2020.eu/database/data-sets/004-2014/ in a browser, put them in that
   folder (or anywhere, then add `--data-dir FOLDER`) and run again.
 - When the website shows **Left hand**, a real left-hand trial is played, lined up so the
-  person's real cue matches the website's "Imagine squeezing" moment. Between trials, the
-  quiet part of real trials (before the cue) is played.
-- The AI is trained at start-up on recording **days 1–3** and the bridge prints its accuracy
-  on **days 4–5**, which it has never seen. That number is the honest result for your report.
+  person's real cue matches the website's "Imagine squeezing" moment. On **Relax** trials and
+  between trials, the quiet part of real trials (before any cue) is played.
+- When the website tells the bridge which hand is trained, the AI for that hand is trained on
+  recording **days 1–3** (that hand's imagery vs. the quiet part before the cue) and the bridge
+  prints its accuracy on **days 4–5**, which it has never seen. That number is the honest
+  result for your report.
 - Want to show calibration too? Start with `--no-pretrain`, then press **Calibrate** on the
   website. Calibration plays trials from days 1–3; training sessions play days 4–5.
 - Try other people with `--subject 2` … `--subject 9`. Accuracy differs a lot between people,
   just like with a real headset.
 - The website shows **Replay EEG** instead of Live EEG, so nobody mistakes it for a live
-  recording. Replay models and recordings are saved separately (`bci/models/replay_s1.pkl`,
+  recording. Replay models and recordings are saved separately (`bci/models/replay_s1_left.pkl`,
   `bci/data/replay/`) and never mix with your own headset's.
 
 Dataset: Leeb R, Brunner C, Müller-Putz G, Schlögl A, Pfurtscheller G. *BCI Competition 2008 –
@@ -62,8 +69,9 @@ or run `python -m http.server` in the project folder and open http://localhost:8
 devices on your local network — allow it.
 
 1. **Settings → EEG source → Live headset**
-2. **Training** shows "Live EEG · needs calibration". Check in, then press **Calibrate**.
-   40 trials (2 sets of 20, about 6 minutes). Imagine squeezing the hand shown.
+2. **Training**: choose the hand to train (the weaker one). It shows "Live EEG · needs
+   calibration". Check in, then press **Calibrate**: 40 trials (2 sets of 20, about 6 minutes),
+   half **"Imagine squeezing"** your chosen hand and half **"Relax"**, in random order.
    The hand doesn't move during calibration.
 3. When calibration ends, the AI trains and shows its accuracy (50% = guessing).
 4. Press **Start session**. The hand now moves from your own EEG.
@@ -127,18 +135,23 @@ Every calibration is saved in `bci/data/`. To train one model from all of them:
 
 ```
 python bci/train.py
-python bci/train.py --demo        # check the pipeline with fake data
-python bci/train.py --public 1    # real EEG, BCI Competition IV 2b: train days 1-3, test days 4-5
+python bci/train.py --hand left              # retrain from your saved calibrations
+python bci/train.py --demo                   # check the pipeline with fake data
+python bci/train.py --public 1 --hand left   # real EEG, BCI Competition IV 2b: train days 1-3, test days 4-5
 ```
 
 ## How the AI works
 
 1. Band-pass filter 8–30 Hz (mu and beta rhythms).
-2. **CSP** (Common Spatial Patterns) finds channel combinations where left and right
-   imagery differ most. Imagining the left hand lowers rhythm power over C4, the right hand over C3.
-3. **LDA** turns that into a probability for left vs. right.
+2. **CSP** (Common Spatial Patterns) finds channel combinations where imagining the hand
+   differs most from resting. Imagining the left hand lowers rhythm power mostly over C4,
+   the right hand over C3.
+3. **LDA** turns that into a probability that the person is imagining the movement.
 4. The bridge classifies the last 2 seconds of EEG 10 times a second. A trial counts as
-   recognized when the average output for the cued hand is 0.6 or higher.
+   recognized when the average output is 0.6 or higher.
+
+Each hand has its own AI (`bci/models/model_left.pkl`, `model_right.pkl`). Models from the
+older left-vs-right version are not used; calibrate again.
 
 Accuracy is reported with cross-validation on whole trials the model has not seen.
 

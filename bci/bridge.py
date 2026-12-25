@@ -3,10 +3,16 @@
 Runs on the computer the headset is connected to. It reads EEG, talks to the
 NeuroHand website over a WebSocket (ws://localhost:8765), and:
 
-  * Calibration: saves a labelled EEG trial for every cue the website shows,
-    then trains the left/right model when calibration ends.
+  * Calibration: saves a labelled EEG trial for every cue the website shows
+    ("imagine squeezing" the chosen hand, or "relax"), then trains the model
+    for that hand when calibration ends.
   * Training sessions: classifies the last 2 s of EEG ten times a second and
-    sends the left/right probability to the website, which moves the hand.
+    sends the probability that the person is imagining the movement to the
+    website, which closes the hand.
+
+One hand at a time: after a stroke usually only one hand is weak, so the
+person picks that hand on the website and the AI learns "imagining this hand"
+versus "resting". That is easier to recognise than left versus right.
 
 Start it with one of:
     python bridge.py --source synthetic   # fake EEG for testing, no headset
@@ -31,11 +37,12 @@ from datetime import datetime
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bci_core import WINDOW_S, MotorImageryModel, signal_quality, train  # noqa: E402
+from bci_core import TASK, WINDOW_S, MotorImageryModel, signal_quality, train  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(HERE, "data")
-MODEL_PATH = os.path.join(HERE, "models", "model.pkl")
+MODEL_DIR = os.path.join(HERE, "models")
+HANDS = ("left", "right")
 EPOCH_START_S, EPOCH_LEN_S = 0.5, 3.0   # use 0.5-3.5 s after the "imagine" cue
 DEFAULT_CHANNELS = ["C3", "Cz", "C4"]
 
@@ -46,7 +53,8 @@ class SyntheticSource:
 
     Each channel is background noise plus a 10 Hz mu rhythm. When the website
     asks for left-hand imagery, the mu rhythm over C4 drops; right hand drops C3.
-    About 1 trial in 5 has no drop, like a real person on an off moment.
+    On "relax" trials nothing changes. About 1 imagery trial in 5 has no drop,
+    like a real person on an off moment.
     """
 
     def __init__(self, state, fs=250, channels=DEFAULT_CHANNELS, success_rate=0.8, seed=None):
@@ -69,7 +77,7 @@ class SyntheticSource:
             self._trial_id = self.state.trial_id
             self._success = self.rng.random() < self.success_rate
         amp = np.full(len(self.channels), 12.0)
-        if self.state.imagining and self._success:
+        if self.state.imagining and self._success and self.state.cue in HANDS:
             target = "C4" if self.state.cue == "left" else "C3"
             if target in self.channels:
                 amp[self.channels.index(target)] *= 0.35
@@ -94,9 +102,10 @@ class ReplaySource:
     """Real EEG recorded from real people (BCI Competition IV 2b), played back in time
     with the website's cues. No headset needed.
 
-    When the website cues "left", a real left-hand trial is played so that the
-    person's own cue lines up with the website's "Imagine squeezing" moment.
-    Between trials, the quiet fixation-cross part of real trials is played.
+    When the website cues the left hand, a real left-hand trial is played so that
+    the person's own cue lines up with the website's "Imagine squeezing" moment.
+    On "relax" trials and between trials, the quiet fixation-cross part of real
+    trials (before any cue) is played.
 
     Calibration uses trials from the person's first three recording days and
     training sessions use trials from the last two days, so the AI is always
@@ -120,9 +129,11 @@ class ReplaySource:
         calib = day == "T" if has_e else np.ones(len(y), bool)
         later = day == "E" if has_e else np.ones(len(y), bool)
         self.pools = {
-            "calibration": {s: [trials[i] for i in np.flatnonzero(calib & (y == k))] for k, s in enumerate(("left", "right"))},
-            "feedback": {s: [trials[i] for i in np.flatnonzero(later & (y == k))] for k, s in enumerate(("left", "right"))},
+            "calibration": {s: [trials[i] for i in np.flatnonzero(calib & (y == k))] for k, s in enumerate(HANDS)},
+            "feedback": {s: [trials[i] for i in np.flatnonzero(later & (y == k))] for k, s in enumerate(HANDS)},
         }
+        for m, mask in (("calibration", calib), ("feedback", later)):
+            self.pools[m]["rest"] = [trials[i] for i in np.flatnonzero(mask)]
         self.order = {}
         self.seg, self.pos, self.in_trial = self._rest_segment(), 0, False
         self.tail = np.zeros(len(self.channels))
@@ -139,6 +150,15 @@ class ReplaySource:
             self.order[key] = list(self.rng.permutation(len(pool)))
         return pool[self.order[key].pop()]
 
+    def _rest_trial(self, mode):
+        """6 s of real rest for a "relax" trial: the pre-cue parts of two real trials, blended."""
+        a = self._next(mode, "rest")[:, :self.cue_at]
+        b = self._next(mode, "rest")[:, :self.cue_at]
+        f = self.FADE * 4
+        w = np.linspace(0, 1, f)
+        join = a[:, -f:] * (1 - w) + (b[:, :f] - b[:, :1] + a[:, -1:]) * w
+        return np.concatenate([a[:, :-f], join, b[:, f:] - b[:, :1] + a[:, -1:]], axis=1)
+
     def _rest_segment(self):
         """The fixation-cross part (before the cue) of a random trial."""
         t = self.data["trials"][self.rng.integers(len(self.data["trials"]))]
@@ -152,12 +172,15 @@ class ReplaySource:
         st = self.state
         if st.trial_id != self._trial_id:                 # a new cue: start a real trial of that hand
             self._trial_id = st.trial_id
-            if st.cue in ("left", "right"):
-                mode = "calibration" if st.mode == "calibration" else "feedback"
+            mode = "calibration" if st.mode == "calibration" else "feedback"
+            if st.cue in HANDS:
                 lead = int(1.2 * self.fs)                  # the website shows its cue 1.2 s before imagery
                 self._switch(self._next(mode, st.cue), self.cue_at - lead)
                 self.in_trial = True
-        if st.imagining and not self._imagining and self.in_trial:
+            elif st.cue == "rest":
+                self._switch(self._rest_trial(mode), 0)
+                self.in_trial = True
+        if st.imagining and not self._imagining and self.in_trial and st.cue in HANDS:
             self.pos = self.cue_at                         # line the real cue up with "Imagine squeezing"
         if st.cue is None and self.in_trial:               # paused or stopped
             self._switch(self._rest_segment(), 0)
@@ -190,18 +213,18 @@ class ReplaySource:
             i += take
         return out
 
-    def pretrain(self):
-        """Train on the first three days, then test on the last two days."""
-        Xt, yt = self.pe.imagery_epochs(self.data, "T" if (self.data["day"] == "T").any() else "all",
-                                        EPOCH_START_S, EPOCH_LEN_S)
-        model, cv = train(Xt, yt, self.fs, self.channels)
-        Xe, ye = self.pe.imagery_epochs(self.data, "E", EPOCH_START_S, EPOCH_LEN_S)
+    def pretrain(self, hand):
+        """Train one hand vs rest on the first three days, then test on the last two days."""
+        Xt, yt = self.pe.hand_epochs(self.data, "T" if (self.data["day"] == "T").any() else "all", hand,
+                                     EPOCH_START_S, EPOCH_LEN_S)
+        model, cv = train(Xt, yt, self.fs, self.channels, hand=hand)
+        Xe, ye = self.pe.hand_epochs(self.data, "E", hand, EPOCH_START_S, EPOCH_LEN_S)
         if len(ye):
             model.accuracy = self.pe.test_accuracy(model, Xe, ye)
-            print("AI trained on %d trials from days 1-3; tested on %d new trials from days 4-5: %d%% correct"
-                  % (len(yt), len(ye), round(100 * model.accuracy)))
+            print("AI for the %s hand trained on %d examples from days 1-3; tested on %d new examples "
+                  "from days 4-5: %d%% correct" % (hand, len(yt), len(ye), round(100 * model.accuracy)))
         else:
-            print("AI trained on %d trials: %d%% (cross-validated)" % (len(yt), round(100 * cv)))
+            print("AI for the %s hand trained on %d examples: %d%% (cross-validated)" % (hand, len(yt), round(100 * cv)))
         return model
 
 
@@ -293,7 +316,8 @@ class CustomSource:
 # --------------------------------------------------------------------------- state
 class State:
     def __init__(self):
-        self.cue = None
+        self.cue = None               # "left", "right" (imagine that hand) or "rest" (relax)
+        self.hand = None              # the hand being trained
         self.mode = "feedback"        # "calibration" or "feedback"
         self.imagining = False
         self.trial_id = 0
@@ -395,13 +419,13 @@ class Client:
 class Bridge:
     def __init__(self, source_name, channels, port, pick=None, subject=1, data_dir=None, pretrain=True):
         self.state = State()
-        self.model_path, self.data_dir = MODEL_PATH, DATA_DIR
+        self.model_name, self.data_dir = "model_%s.pkl", DATA_DIR
         if source_name == "synthetic":
             self.source = SyntheticSource(self.state, channels=channels)
         elif source_name == "replay":
             self.source = ReplaySource(self.state, subject, data_dir)
             # Kept apart from your own headset's recordings and model
-            self.model_path = os.path.join(HERE, "models", "replay_s%d.pkl" % subject)
+            self.model_name = "replay_s%d_%%s.pkl" % subject
             self.data_dir = os.path.join(DATA_DIR, "replay")
         elif source_name in ("lsl", "chords"):
             self.source = LSLSource(self.state, channels, pick)
@@ -414,17 +438,33 @@ class Bridge:
         self.clients = set()
         self.model = None
         self.smooth = None
-        if os.path.exists(self.model_path):
-            m = MotorImageryModel.load(self.model_path)
-            if m.fs == self.fs and [c.upper() for c in m.channels] == [c.upper() for c in self.channels]:
+        self.pretrain = source_name == "replay" and pretrain
+
+    def model_path(self, hand):
+        return os.path.join(MODEL_DIR, self.model_name % hand)
+
+    async def use_hand(self, hand):
+        """Switch to the AI for this hand: load it if saved, or (replay) train it from the dataset."""
+        if hand not in HANDS or (self.state.hand == hand and self.model is not None):
+            return
+        self.state.hand, self.model = hand, None
+        path = self.model_path(hand)
+        if os.path.exists(path):
+            m = MotorImageryModel.load(path)
+            if getattr(m, "task", None) != TASK:
+                print("Saved model is from the old left/right version; calibrate again.")
+            elif m.fs == self.fs and [c.upper() for c in m.channels] == [c.upper() for c in self.channels]:
                 self.model = m
-                print("Loaded model (accuracy %s)" % self._pct(m.accuracy))
+                print("Loaded the %s-hand AI (accuracy %s)" % (hand, self._pct(m.accuracy)))
             else:
                 print("Saved model was made with different settings; calibrate again.")
-        if self.model is None and source_name == "replay" and pretrain:
-            self.model = self.source.pretrain()
-            os.makedirs(os.path.dirname(self.model_path), exist_ok=True)
-            self.model.save(self.model_path)
+        if self.model is None and self.pretrain:
+            m = await asyncio.get_running_loop().run_in_executor(None, self.source.pretrain, hand)
+            if self.state.hand == hand:
+                os.makedirs(MODEL_DIR, exist_ok=True)
+                m.save(path)
+                self.model = m
+        await self.broadcast(self.status())
 
     @staticmethod
     def _pct(x):
@@ -433,9 +473,9 @@ class Bridge:
     def status(self):
         y = np.array(self.state.labels, dtype=int)
         return {"type": "status", "source": self.source_name, "fs": self.fs, "channels": self.channels,
-                "model": self.model is not None,
+                "hand": self.state.hand, "model": self.model is not None,
                 "accuracy": None if self.model is None else self.model.accuracy,
-                "calibration": {"left": int((y == 0).sum()), "right": int((y == 1).sum())}}
+                "calibration": {"rest": int((y == 0).sum()), "move": int((y == 1).sum())}}
 
     async def broadcast(self, obj):
         for c in list(self.clients):
@@ -466,9 +506,9 @@ class Bridge:
             window = self.ring.last(w)
             if window is None or window.shape[1] < w:
                 continue
-            p = self.model.predict_proba(window)["left"]
+            p = self.model.predict_proba(window)["move"]
             self.smooth = p if self.smooth is None else 0.7 * self.smooth + 0.3 * p
-            await self.broadcast({"type": "prob", "left": round(self.smooth, 3), "right": round(1 - self.smooth, 3)})
+            await self.broadcast({"type": "prob", "move": round(self.smooth, 3), "hand": st.hand})
 
     async def quality(self):
         while True:
@@ -481,23 +521,27 @@ class Bridge:
     # ---- messages from the website
     async def handle(self, client, msg):
         st, t = self.state, msg.get("type")
-        if t == "hello":
+        if t in ("hello", "hand"):
             await client.send(self.status())
+            if msg.get("hand") in HANDS:
+                await self.use_hand(msg["hand"])
         elif t == "cue":
             st.cue = msg.get("side")
             st.mode = msg.get("mode", "feedback")
             st.trial_id += 1
+            if msg.get("hand") in HANDS and msg["hand"] != st.hand:
+                await self.use_hand(msg["hand"])
         elif t == "imagery_start":
             st.imagining = True
             st.imagery_start = self.ring.total
         elif t == "imagery_end":
             st.imagining = False
-            if st.mode == "calibration" and st.cue in ("left", "right"):
+            if st.mode == "calibration" and st.cue in HANDS + ("rest",):
                 await asyncio.sleep(0.1)  # let the last samples arrive
                 ep = self.ring.since(st.imagery_start + int(EPOCH_START_S * self.fs), int(EPOCH_LEN_S * self.fs))
                 if ep is not None:
                     st.epochs.append(ep)
-                    st.labels.append(0 if st.cue == "left" else 1)
+                    st.labels.append(0 if st.cue == "rest" else 1)
                     await client.send(self.status())
         elif t == "abort":
             st.imagining = False      # paused or stopped mid-trial: discard it
@@ -509,25 +553,26 @@ class Bridge:
 
     async def finish_calibration(self, client):
         st = self.state
-        if not st.epochs:
+        if not st.epochs or st.hand not in HANDS:
             await client.send({"type": "trained", "ok": False, "error": "No calibration trials were recorded."})
             return
         os.makedirs(self.data_dir, exist_ok=True)
         path = os.path.join(self.data_dir, "calibration_%s.npz" % datetime.now().strftime("%Y%m%d_%H%M%S"))
         np.savez(path, epochs=np.array(st.epochs), labels=np.array(st.labels),
-                 fs=self.fs, channels=np.array(self.channels), source=self.source_name)
+                 fs=self.fs, channels=np.array(self.channels), source=self.source_name,
+                 task=TASK, hand=str(st.hand))
         print("Saved %d trials to %s" % (len(st.epochs), path))
         try:
             model, acc = await asyncio.get_running_loop().run_in_executor(
-                None, train, np.array(st.epochs), np.array(st.labels), self.fs, self.channels)
+                None, lambda: train(np.array(st.epochs), np.array(st.labels), self.fs, self.channels, hand=st.hand))
         except ValueError as e:
             await client.send({"type": "trained", "ok": False, "error": str(e)})
             return
-        os.makedirs(os.path.dirname(self.model_path), exist_ok=True)
-        model.save(self.model_path)
+        os.makedirs(MODEL_DIR, exist_ok=True)
+        model.save(self.model_path(st.hand))
         self.model = model
         print("Trained model: accuracy %s on %s" % (self._pct(acc), model.n_trials))
-        await self.broadcast({"type": "trained", "ok": True, "accuracy": acc, "trials": model.n_trials})
+        await self.broadcast({"type": "trained", "ok": True, "accuracy": acc, "trials": model.n_trials, "hand": st.hand})
         await self.broadcast(self.status())
 
     async def serve_client(self, reader, writer):

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20261225a">
+  <link rel="stylesheet" href="css/style.css?v=20261225b">
   <link rel="icon" type="image/svg+xml" href="assets/logo/neurohand-favicon.svg">
 </head>
 <body>
@@ -65,6 +65,14 @@
 
         <section class="g-step" data-step="practice" hidden>
           <h1>Practice</h1>
+          <fieldset class="hand-pick g-hand-pick">
+            <legend>Which hand do you want to train?</legend>
+            <p class="hint">Choose the weaker hand, the one that is harder to move. You can change it later on the Training page.</p>
+            <div class="hand-pick-opts">
+              <label class="role-option"><input type="radio" name="train-hand" value="left"><div><strong>Left hand</strong></div></label>
+              <label class="role-option"><input type="radio" name="train-hand" value="right"><div><strong>Right hand</strong></div></label>
+            </div>
+          </fieldset>
           <div class="g-practice">
             <div class="prompt" aria-live="polite"><span class="big" id="pr-cue">Ready when you are</span><span class="small" id="pr-sub">Rest your hands on the table.</span></div>
             <div class="hands">
@@ -87,8 +95,8 @@
       </div>
     </main>
   </div>
-  <script src="js/assistant.js?v=20261225a"></script>
-  <script src="js/main.js?v=20261225a"></script>
-  <script src="js/i18n.js?v=20261225a"></script>
+  <script src="js/assistant.js?v=20261225b"></script>
+  <script src="js/main.js?v=20261225b"></script>
+  <script src="js/i18n.js?v=20261225b"></script>
 </body>
 </html>

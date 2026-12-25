@@ -939,3 +939,18 @@ button.day.is-today[aria-pressed="true"] { border-color: var(--teal); box-shadow
 .theme-prev.peach .tp-bar { background: #17223f; }
 .theme-prev.peach .tp-card { background: #fef9f6; border: 1px solid #e4dad6; }
 .theme-prev.peach .tp-card.short { background: #e2dbdb; border-color: #99a0b4; }
+
+/* Training: choose the hand to train (one hand at a time) */
+.hand-pick { border: 0; margin: 0; padding: 0; min-width: 0; justify-self: stretch; display: grid; justify-items: center; gap: 6px; }
+.hand-pick legend { font-weight: 600; font-size: 1rem; color: var(--ink); padding: 0; margin: 0 auto 2px; }
+.hand-pick .hint { margin: 0; }
+.hand-pick-opts { display: flex; justify-content: center; gap: clamp(14px, 5vw, 40px); margin-top: 8px; flex-wrap: wrap; }
+.hand-opt { position: relative; cursor: pointer; }
+.hand-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.hand-opt .hand-wrap { padding: 12px 18px 10px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); transition: border-color .15s, background .15s; }
+.hand-opt .hand-wrap > span { font-weight: 600; color: var(--ink-2); font-size: 0.875rem; }
+.hand-opt:hover .hand-wrap { border-color: var(--line-strong); }
+.hand-opt input:focus-visible + .hand-wrap { outline: 2px solid var(--teal); outline-offset: 2px; }
+.hand-opt input:checked + .hand-wrap { border-color: var(--teal); background: var(--teal-soft); }
+.hand-opt input:checked + .hand-wrap > span { color: var(--teal-strong); }
+.hand-opt input:checked + .hand-wrap .hand .part { stroke: var(--teal); }

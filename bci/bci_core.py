@@ -1,9 +1,12 @@
 """NeuroHand signal processing: filtering, CSP features and an LDA classifier.
 
-Left vs. right hand motor imagery. Imagining one hand lowers the 8-30 Hz
-(mu/beta) power over the opposite side of the motor cortex (C3 for the right
-hand, C4 for the left). CSP finds channel mixes where that difference is
-largest, and LDA turns the result into a left/right probability.
+One hand at a time: "imagining squeezing the chosen hand" versus "resting".
+After a stroke usually only one hand is weak, and telling imagery from rest is
+easier than telling left from right, because the damaged side of the brain
+often gives a weaker, less clear signal. Imagining the hand lowers the 8-30 Hz
+(mu/beta) power over the motor cortex (mostly C3 for the right hand, C4 for the
+left). CSP finds channel mixes where the change from rest is largest, and LDA
+turns the result into a probability that the person is imagining the movement.
 """
 import pickle
 
@@ -15,7 +18,8 @@ from sklearn.model_selection import StratifiedKFold
 
 BAND = (8.0, 30.0)   # Hz, mu and beta rhythms
 WINDOW_S = 2.0       # seconds of EEG used for one decision
-LABELS = ("left", "right")
+LABELS = ("rest", "move")   # class 0 = resting, class 1 = imagining the chosen hand
+TASK = "rest_move"
 
 
 def bandpass(x, fs, band=BAND):
@@ -70,6 +74,8 @@ class MotorImageryModel:
         self.lda = LinearDiscriminantAnalysis(solver="lsqr", shrinkage="auto")
         self.accuracy = None
         self.n_trials = {}
+        self.hand = None      # "left" or "right": the hand this model was trained for
+        self.task = TASK
 
     def _features(self, X):
         return self.csp.transform(bandpass(X, self.fs))
@@ -81,7 +87,7 @@ class MotorImageryModel:
         return self
 
     def predict_proba(self, window):
-        """Probability of (left, right) for one window shaped (channels, samples)."""
+        """Probability of (rest, move) for one window shaped (channels, samples)."""
         p = self.lda.predict_proba(self._features(window[np.newaxis]))[0]
         return {LABELS[0]: float(p[0]), LABELS[1]: float(p[1])}
 
@@ -106,8 +112,8 @@ def crop_windows(epochs, fs, window_s=WINDOW_S, step_s=0.5):
     return np.array(out), per_trial
 
 
-def train(epochs, labels, fs, channels, folds=5, seed=0):
-    """Train on trials shaped (n, channels, samples) with labels 0=left, 1=right.
+def train(epochs, labels, fs, channels, folds=5, seed=0, hand=None):
+    """Train on trials shaped (n, channels, samples) with labels 0=rest, 1=move (imagining the hand).
 
     Returns the fitted model and its cross-validated accuracy on whole trials,
     so windows from the same trial never sit on both sides of a split.
@@ -116,7 +122,7 @@ def train(epochs, labels, fs, channels, folds=5, seed=0):
     labels = np.asarray(labels, dtype=int)
     counts = {LABELS[k]: int((labels == k).sum()) for k in (0, 1)}
     if min(counts.values()) < 5:
-        raise ValueError("Need at least 5 trials of each hand, got %s" % counts)
+        raise ValueError("Need at least 5 rest and 5 imagery trials, got %s" % counts)
 
     def windows(idx):
         Xw, per = crop_windows(epochs[idx], fs)
@@ -131,14 +137,15 @@ def train(epochs, labels, fs, channels, folds=5, seed=0):
         correct = 0
         for i in te:
             Xw, _ = crop_windows(epochs[i:i + 1], fs)
-            p_right = np.mean([m.predict_proba(w)["right"] for w in Xw])
-            correct += int((p_right >= 0.5) == bool(labels[i]))
+            p_move = np.mean([m.predict_proba(w)["move"] for w in Xw])
+            correct += int((p_move >= 0.5) == bool(labels[i]))
         scores.append(correct / len(te))
 
     X, y = windows(np.arange(len(epochs)))
     model = MotorImageryModel(fs, channels).fit(X, y)
     model.accuracy = float(np.mean(scores))
     model.n_trials = counts
+    model.hand = hand
     return model, model.accuracy
 
 
