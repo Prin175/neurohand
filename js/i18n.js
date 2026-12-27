@@ -255,6 +255,7 @@
     'More right-hand practice.': 'ฝึกมือขวาเพิ่ม',
     'More left-hand practice.': 'ฝึกมือซ้ายเพิ่ม',
     '[Photo]': '[รูปภาพ]',
+    'NeuroHand EEG headset in 3D. Drag or use the arrow keys to turn it.': 'เฮดเซ็ต EEG ของ NeuroHand แบบ 3D ลากหรือกดปุ่มลูกศรเพื่อหมุนดู',
     'Go to today’s plan': 'ไปที่แผนวันนี้',
     '3 short sessions find your starting point.': 'เซสชันสั้นๆ 3 ครั้งเพื่อหาจุดเริ่มต้น',
     'Paused': 'หยุดชั่วคราว',

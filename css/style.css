@@ -211,6 +211,21 @@ input[type="range"] { accent-color: var(--teal); width: 100%; }
   font-size: 0.8125rem; color: var(--ink-2);
 }
 .photo-caption { margin-top: 10px; }
+/* Front page: the headset floats in 3D with no frame, turned by dragging */
+.headset-3d { position: relative; aspect-ratio: 1 / 1; max-height: 560px; width: 100%; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; border-radius: var(--r-lg); }
+.headset-3d.is-dragging { cursor: grabbing; }
+.headset-3d:focus { outline: none; }
+.headset-3d:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+.headset-3d img, .headset-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.headset-3d img { object-fit: contain; pointer-events: none; }
+.headset-3d.is-live img { visibility: hidden; }
+/* Soft shadow below: it shrinks and fades as the headset rises (--lift goes from 0 to 1) */
+.headset-3d::before {
+  content: ""; position: absolute; left: 50%; bottom: 3%; width: 46%; height: 7%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(20, 33, 61, 0.30), rgba(20, 33, 61, 0));
+  transform: translateX(-50%) scale(calc(1.06 - 0.16 * var(--lift, 0.5)));
+  opacity: calc(1 - 0.4 * var(--lift, 0.5));
+}
 
 .steps-band { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--bg); }
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; padding-block: 28px; }
