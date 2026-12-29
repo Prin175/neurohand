@@ -52,7 +52,7 @@
     'The current phase tests the interface with simulated data. Sessions with volunteers will only start after ethics approval.':
       'ระยะนี้ทดสอบหน้าจอด้วยข้อมูลจำลอง การทดลองกับอาสาสมัครจะเริ่มหลังได้รับอนุมัติด้านจริยธรรมเท่านั้น',
     'Get in touch': 'ติดต่อเรา', 'Interested in taking part or collaborating? Email the project team at': 'สนใจเข้าร่วมหรือร่วมมือกับเรา? อีเมลหาทีมได้ที่',
-    "Replace with your team's email address.": 'แทนที่ด้วยอีเมลของทีมคุณ',
+    "Replace with your team's email address.": 'แทนที่ด้วยอีเมลของทีมคุณ', 'Made by Prin and Thanwiwat.': 'จัดทำโดย Prin และ Thanwiwat',
     'NeuroHand is a student research prototype, not a medical device.': 'NeuroHand เป็นต้นแบบงานวิจัยของนักศึกษา ไม่ใช่อุปกรณ์ทางการแพทย์',
     // Login
     'New to NeuroHand?': 'เพิ่งเริ่มใช้ NeuroHand?', 'Already have an account?': 'มีบัญชีอยู่แล้ว?', 'I am a': 'ฉันเป็น',
@@ -378,7 +378,9 @@
     [/^(.+?) signal is fair\. Adjust the headset for better results\.$/, 'สัญญาณ $1 พอใช้ ปรับเฮดเซ็ตเพื่อผลที่ดีขึ้น'],
     [/^(.+?) signal is poor\. Check the headset first\.$/, 'สัญญาณ $1 ไม่ดี ตรวจเฮดเซ็ตก่อน'],
     [/^(C\d|Cz) signal quality$/, 'คุณภาพสัญญาณ $1'],
-    [/^Good evening, (P-\d+)$/, 'สวัสดีตอนเย็น $1'],
+    [/^Good evening, (.+)$/, 'สวัสดีตอนเย็น $1'],
+    [/^Good morning, (.+)$/, 'สวัสดีตอนเช้า $1'],
+    [/^Good afternoon, (.+)$/, 'สวัสดีตอนบ่าย $1'],
     [/^L (\S+) · R (\S+)$/, 'ซ้าย $1 · ขวา $2'],
     [/^Level: ([^.]+)(?:\.(?: (.+))?)?$/, (m, n, rest) => 'ระดับ: ' + (tr(n) || n) + (rest ? ' ' + (tr(rest) || rest) : '')],
     [/^Max (\d+) min a session$/, 'สูงสุด $1 นาทีต่อเซสชัน'],

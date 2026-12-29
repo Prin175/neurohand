@@ -57,6 +57,23 @@
     });
   }
 
+  // Show the signed-in person's name (stored on this device by the log-in form)
+  (function personalise() {
+    let user = null;
+    try { user = JSON.parse(localStorage.getItem('nh.user') || 'null'); } catch (e) { /* ignore */ }
+    if (!user || !user.name) return;
+    const first = user.name.split(/\s+/)[0];
+    const role = user.role === 'researcher' ? 'Researcher' : 'Patient';
+    document.querySelectorAll('[data-user-name]').forEach((el) => { el.textContent = user.name; });
+    document.querySelectorAll('[data-user-initial]').forEach((el) => { el.textContent = Array.from(first)[0].toUpperCase(); });
+    document.querySelectorAll('[data-user-role]').forEach((el) => { el.textContent = role; });
+    const g = $('greeting');
+    if (g) {
+      const h = new Date().getHours();
+      g.textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + ', ' + first;
+    }
+  })();
+
   // Log in / sign up (no backend yet: any email and password continue to Home)
   const form = $('login-form');
   if (form) {
@@ -80,6 +97,14 @@
       if (signup && !$('name').value.trim()) return showError('Enter your full name.');
       if (!/^\S+@\S+\.\S+$/.test(email)) return showError('Enter a valid email address, like name@example.com.');
       if (!$('password').value) return showError('Enter your password.');
+      const role = (document.querySelector('input[name="role"]:checked') || {}).value || 'patient';
+      let user = null;
+      try { user = JSON.parse(localStorage.getItem('nh.user') || 'null'); } catch (err) { /* ignore */ }
+      if (signup || !user || user.email !== email.toLowerCase()) {
+        const name = signup ? $('name').value.trim() : ((user && user.email === email.toLowerCase() && user.name) || email.split('@')[0]);
+        user = { name, email: email.toLowerCase(), role };
+      } else { user.role = role; }
+      setPref('nh.user', JSON.stringify(user));
       location.href = signup ? 'guide.html' : 'home.html';
     });
   }
