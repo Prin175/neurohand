@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>My plan · NeuroHand</title>
   <script>try{var d=document.documentElement,t=localStorage.getItem("nh.theme");if(localStorage.getItem("nh.themev")!=="2"){t="navy";localStorage.setItem("nh.theme",t);localStorage.setItem("nh.themev","2")}if(t!=="system"&&!/^(light|dark|navy|peach)$/.test(t))t="navy";if(t!=="system")d.setAttribute("data-nh-theme",t);if(localStorage.getItem("nh.textsize")==="large")d.classList.add("large-text");if(localStorage.getItem("nh.lang")==="th"){d.lang="th";d.classList.add("nh-i18n-wait");setTimeout(function(){d.classList.remove("nh-i18n-wait")},1500);var l=document.createElement("link");l.rel="stylesheet";l.href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap";document.head.appendChild(l)}}catch(e){}</script>
+  <script>try{var u=JSON.parse(localStorage.getItem("nh.user")||"null");if(u&&u.role==="researcher")document.documentElement.classList.add("is-researcher")}catch(e){}</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270102c">
+  <link rel="stylesheet" href="css/style.css?v=20270102d">
   <link rel="icon" type="image/svg+xml" href="assets/logo/neurohand-favicon.svg">
 </head>
 <body class="in-app">
@@ -16,7 +17,7 @@
     <aside class="sidebar" id="sidebar" aria-label="App navigation">
       <a class="logo" href="home.html"><img class="logo-img" src="assets/logo/neurohand-mark.svg" alt="" width="40" height="28">NeuroHand</a>
       <nav class="side-nav">
-        <a href="home.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h5v-6h4v6h5V9.5"/></svg>Home</a><a href="training.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Training</a><a href="plan.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>My plan</a><a href="progress.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/></svg>Progress</a><a href="device.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>Device</a><a href="signal.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>Signal monitor</a>
+        <a href="home.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h5v-6h4v6h5V9.5"/></svg>Home</a><a href="training.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Training</a><a href="plan.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>My plan</a><a href="progress.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/></svg>Progress</a><a href="device.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>Device</a><a data-researcher-only href="signal.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>Signal monitor<span class="soon">Researcher</span></a>
       </nav>
       <div class="side-sep"></div>
       <nav class="side-nav">
@@ -86,8 +87,8 @@
       </div></main>
     </div>
   </div>
-  <script src="js/assistant.js?v=20270102c"></script>
-  <script src="js/main.js?v=20270102c"></script>
-  <script src="js/i18n.js?v=20270102c"></script>
+  <script src="js/assistant.js?v=20270102d"></script>
+  <script src="js/main.js?v=20270102d"></script>
+  <script src="js/i18n.js?v=20270102d"></script>
 </body>
 </html>
