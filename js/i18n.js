@@ -24,6 +24,15 @@
   const D = {
     // Brand and navigation
     'NeuroHand': 'NeuroHand', 'Home': 'หน้าแรก', 'Training': 'ฝึก', 'My plan': 'แผนของฉัน', 'Progress': 'ความก้าวหน้า', 'Device': 'อุปกรณ์',
+    'See the brain signal from C3, Cz and C4.': 'ดูคลื่นสมองจากขั้ว C3, Cz และ C4', 'Simulated signal': 'สัญญาณจำลอง',
+    'Simulator.': 'โหมดจำลอง', 'This is a made-up signal to show how the monitor will work. It is not real brain data. The real signal will show here when the headset is ready.': 'นี่คือสัญญาณที่สร้างขึ้นเพื่อแสดงว่าหน้าจอนี้จะทำงานอย่างไร ยังไม่ใช่คลื่นสมองจริง สัญญาณจริงจะแสดงที่นี่เมื่อ headset พร้อม',
+    'Task': 'สิ่งที่ทำ', 'Rest': 'พัก', 'Imagine grip': 'นึกกำมือ', 'Hand': 'มือ', 'Left': 'ซ้าย', 'Right': 'ขวา', 'Noise': 'สัญญาณรบกวน', 'Low': 'ต่ำ', 'High': 'สูง', 'Pause': 'หยุดชั่วคราว', 'Resume': 'เล่นต่อ',
+    '4 s ago': '4 วินาทีก่อน', 'now': 'ตอนนี้', 'Mu rhythm (8–13 Hz) strength': 'ความแรงของคลื่น mu (8–13 Hz)', 'Resting: the mu rhythm is strong on both sides.': 'พัก: คลื่น mu แรงทั้งสองข้าง',
+    'How to read it': 'วิธีอ่านกราฟ', 'Each line is one electrode. C3 is over the left side of the brain, C4 over the right.': 'แต่ละเส้นคือขั้วหนึ่งขั้ว C3 อยู่สมองซีกซ้าย C4 อยู่ซีกขวา',
+    'At rest, a steady 8–13 Hz wave (the mu rhythm) shows.': 'ตอนพักจะเห็นคลื่น 8–13 Hz สม่ำเสมอ (คลื่น mu)',
+    'Imagining a grip makes the mu rhythm drop on the opposite side: left hand → C4, right hand → C3.': 'เมื่อนึกกำมือ คลื่น mu จะลดลงที่สมองซีกตรงข้าม: มือซ้าย → C4, มือขวา → C3',
+    'The AI looks for that drop to close the 3D hand.': 'AI มองหาการลดลงนี้เพื่อสั่งให้มือ 3D กำ',
+    'Simulated for the prototype. Real values will come from the NPG Lite.': 'เป็นค่าจำลองสำหรับต้นแบบ ค่าจริงจะมาจาก NPG Lite',
     'Signal monitor': 'ดูสัญญาณ', 'Soon': 'เร็วๆ นี้', 'Settings': 'ตั้งค่า', 'Log out': 'ออกจากระบบ', 'Log in': 'เข้าสู่ระบบ', 'Sign up': 'สมัครสมาชิก',
     'About': 'เกี่ยวกับ', 'How it works': 'วิธีการทำงาน', 'Research': 'งานวิจัย', 'Contact': 'ติดต่อ', 'Menu': 'เมนู', 'Main': 'เมนูหลัก', 'Footer': 'ส่วนท้าย',
     'App navigation': 'เมนูแอป', 'Open navigation': 'เปิดเมนู', 'Back to home': 'กลับหน้าแรก', 'Back to Home': 'กลับหน้าแรก', 'Go to Home': 'ไปหน้าแรก',
