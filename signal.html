@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20270102a">
+  <link rel="stylesheet" href="css/style.css?v=20270102c">
   <link rel="icon" type="image/svg+xml" href="assets/logo/neurohand-favicon.svg">
 </head>
 <body class="in-app">
@@ -33,46 +33,56 @@
     <div class="app-col">
       <div class="app-top"><button class="icon-btn" id="app-menu" aria-label="Open navigation"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button><a class="logo" href="home.html"><img class="logo-img" src="assets/logo/neurohand-mark.svg" alt="" width="40" height="28">NeuroHand</a><span class="status off"><span class="dot"></span>No headset</span></div>
       <main class="main" id="main"><div class="main-inner">
-        <div class="page-title"><div><h1>Signal monitor</h1><p>See the brain signal from C3, Cz and C4.</p></div>
+        <div class="page-title"><div><h1>Signal monitor</h1><p>A simple demo of what the headset reads from the brain.</p></div>
           <span class="chip warn" id="sig-mode">Simulated signal</span></div>
-        <div class="sig-banner"><strong>Simulator.</strong> This is a made-up signal to show how the monitor will work. It is not real brain data. The real signal will show here when the headset is ready.</div>
+        <div class="sig-banner"><strong>This is a demo.</strong> The signal below is made up to show how this page will work. It is not real brain data yet.</div>
         <div class="grid-side">
           <div class="card sig-card">
+            <div class="sig-try">
+              <h2>Try it in 3 steps</h2>
+              <ol>
+                <li>Look at the bars at the bottom. While the person is <strong>relaxing</strong>, both sides are high.</li>
+                <li>Press <strong>Imagining a grip</strong>.</li>
+                <li>Wait a second. One bar goes <strong>down</strong>. That drop is what the AI uses to close the 3D hand.</li>
+              </ol>
+            </div>
             <div class="sig-controls">
-              <div><span class="sig-label">Task</span>
-                <div class="seg" role="group" aria-label="Task"><button type="button" data-task="rest" aria-pressed="true">Rest</button><button type="button" data-task="imagine" aria-pressed="false">Imagine grip</button></div></div>
-              <div><span class="sig-label">Hand</span>
-                <div class="seg" role="group" aria-label="Hand"><button type="button" data-hand="left" aria-pressed="true">Left</button><button type="button" data-hand="right" aria-pressed="false">Right</button></div></div>
+              <div><span class="sig-label">What is the person doing?</span>
+                <div class="seg" role="group" aria-label="What is the person doing?"><button type="button" data-task="rest" aria-pressed="true">Relaxing</button><button type="button" data-task="imagine" aria-pressed="false">Imagining a grip</button></div></div>
+              <div><span class="sig-label">Which hand?</span>
+                <div class="seg" role="group" aria-label="Which hand?"><button type="button" data-hand="left" aria-pressed="true">Left hand</button><button type="button" data-hand="right" aria-pressed="false">Right hand</button></div></div>
               <button type="button" class="btn btn-sm" id="sig-pause">Pause</button>
             </div>
-            <div class="sig-traces">
-              <div class="sig-row"><div class="sig-ch"><strong>C3</strong><span class="chip ok" data-q="C3">Good</span></div><canvas data-ch="0" aria-label="C3 signal"></canvas></div>
-              <div class="sig-row"><div class="sig-ch"><strong>Cz</strong><span class="chip ok" data-q="Cz">Good</span></div><canvas data-ch="1" aria-label="Cz signal"></canvas></div>
-              <div class="sig-row"><div class="sig-ch"><strong>C4</strong><span class="chip ok" data-q="C4">Good</span></div><canvas data-ch="2" aria-label="C4 signal"></canvas></div>
-              <div class="sig-axis"><span>4 s ago</span><span>now</span></div>
-            </div>
-            <h3 class="sig-h">Mu rhythm (8–13 Hz) strength</h3>
+            <p class="sig-read" id="sig-read" role="status">Relaxing: both sides of the brain show a strong, steady rhythm.</p>
+            <h3 class="sig-h">Brain rhythm strength</h3>
+            <p class="sig-sub">Goes down when the person imagines moving.</p>
             <div class="sig-bars">
-              <div class="sig-bar"><span>C3</span><div class="track"><i data-bar="0"></i></div><b data-val="0">–</b></div>
-              <div class="sig-bar"><span>Cz</span><div class="track"><i data-bar="1"></i></div><b data-val="1">–</b></div>
-              <div class="sig-bar"><span>C4</span><div class="track"><i data-bar="2"></i></div><b data-val="2">–</b></div>
+              <div class="sig-bar" data-row="0"><span>Left side <small>C3</small></span><div class="track"><i data-bar="0"></i></div><b data-val="0">–</b></div>
+              <div class="sig-bar" data-row="1"><span>Middle <small>Cz</small></span><div class="track"><i data-bar="1"></i></div><b data-val="1">–</b></div>
+              <div class="sig-bar" data-row="2"><span>Right side <small>C4</small></span><div class="track"><i data-bar="2"></i></div><b data-val="2">–</b></div>
             </div>
-            <p class="sig-read" id="sig-read">Resting: the mu rhythm is strong on both sides.</p>
+            <h3 class="sig-h">Live brain waves</h3>
+            <div class="sig-traces">
+              <div class="sig-row"><div class="sig-ch"><strong>C3</strong><span>Left side</span></div><canvas data-ch="0" aria-label="Left side (C3) brain wave"></canvas></div>
+              <div class="sig-row"><div class="sig-ch"><strong>Cz</strong><span>Middle</span></div><canvas data-ch="1" aria-label="Middle (Cz) brain wave"></canvas></div>
+              <div class="sig-row"><div class="sig-ch"><strong>C4</strong><span>Right side</span></div><canvas data-ch="2" aria-label="Right side (C4) brain wave"></canvas></div>
+              <div class="sig-axis"><span>4 seconds ago</span><span>now</span></div>
+            </div>
           </div>
-          <aside class="side-help"><h3>How to read it</h3><ol>
-            <li>Each line is one electrode. C3 is over the left side of the brain, C4 over the right.</li>
-            <li>At rest, a steady 8–13 Hz wave (the mu rhythm) shows.</li>
-            <li>Imagining a grip makes the mu rhythm drop on the opposite side: left hand → C4, right hand → C3.</li>
-            <li>The AI looks for that drop to close the 3D hand.</li></ol>
-            <p class="note">Simulated for the prototype. Real values will come from the NPG Lite.</p>
+          <aside class="side-help"><h3>What am I looking at?</h3><ol>
+            <li>The headset reads the brain from 3 spots on the head: left side (C3), middle (Cz) and right side (C4).</li>
+            <li>When you relax, the brain makes a steady rhythm.</li>
+            <li>Each side of the brain moves the opposite hand. So the left hand is controlled by the right side.</li>
+            <li>When you imagine moving a hand, the rhythm on the opposite side gets weaker. The AI spots this and closes the 3D hand.</li></ol>
+            <p class="note">Demo only. Real values will come from the headset (NPG Lite).</p>
           </aside>
         </div>
       </div></main>
     </div>
   </div>
-  <script src="js/assistant.js?v=20270102a"></script>
-  <script src="js/main.js?v=20270102a"></script>
-  <script src="js/signal.js?v=20270102b"></script>
-  <script src="js/i18n.js?v=20270102a"></script>
+  <script src="js/assistant.js?v=20270102c"></script>
+  <script src="js/main.js?v=20270102c"></script>
+  <script src="js/signal.js?v=20270102c"></script>
+  <script src="js/i18n.js?v=20270102c"></script>
 </body>
 </html>

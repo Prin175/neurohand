@@ -112,20 +112,18 @@
       if (bars[i]) bars[i].style.width = pct.toFixed(0) + '%';
       if (vals[i]) vals[i].textContent = pct.toFixed(0) + '%';
     });
-    const q = 'Good';
-    document.querySelectorAll('[data-q]').forEach((el) => {
-      el.textContent = TH ? (q === 'Good' ? 'ดี' : 'พอใช้') : q;
-      el.className = 'chip ' + (q === 'Good' ? 'ok' : 'warn');
-    });
+    // Highlight the bar that dropped
+    const drop = state.task === 'imagine' ? (state.hand === 'left' ? 2 : 0) : -1;
+    document.querySelectorAll('.sig-bar[data-row]').forEach((el) => el.classList.toggle('is-drop', +el.dataset.row === drop && p[drop] / ref < 0.6));
     if (!read) return;
+    read.classList.toggle('is-active', state.task === 'imagine');
     if (state.task === 'rest') {
-      read.textContent = TH ? 'พัก: คลื่น mu แรงทั้งสองข้าง' : 'Resting: the mu rhythm is strong on both sides.';
+      read.textContent = TH ? 'กำลังพัก: สมองทั้งสองข้างมีจังหวะคลื่นที่แรงและสม่ำเสมอ' : 'Relaxing: both sides of the brain show a strong, steady rhythm.';
     } else {
-      const side = state.hand === 'left' ? 'C4' : 'C3';
-      const handTh = state.hand === 'left' ? 'ซ้าย' : 'ขวา';
+      const left = state.hand === 'left';
       read.textContent = TH
-        ? `นึกกำมือ${handTh}: คลื่น mu ที่ ${side} ลดลง นี่คือสิ่งที่ AI มองหา`
-        : `Imagining a ${state.hand}-hand grip: the mu rhythm drops at ${side}. This is what the AI looks for.`;
+        ? `กำลังนึกกำมือ${left ? 'ซ้าย' : 'ขวา'}: คลื่นสมองซีก${left ? 'ขวา (C4)' : 'ซ้าย (C3)'} อ่อนลง AI เห็นแบบนี้แล้วจะสั่งให้มือ 3D กำ`
+        : `Imagining a ${left ? 'left' : 'right'}-hand grip: the rhythm on the ${left ? 'right side (C4)' : 'left side (C3)'} gets weaker. The AI sees this and closes the 3D hand.`;
     }
   }
 
