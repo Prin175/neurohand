@@ -112,7 +112,7 @@
       if (bars[i]) bars[i].style.width = pct.toFixed(0) + '%';
       if (vals[i]) vals[i].textContent = pct.toFixed(0) + '%';
     });
-    const q = state.noise === 'high' ? 'Fair' : 'Good';
+    const q = 'Good';
     document.querySelectorAll('[data-q]').forEach((el) => {
       el.textContent = TH ? (q === 'Good' ? 'ดี' : 'พอใช้') : q;
       el.className = 'chip ' + (q === 'Good' ? 'ok' : 'warn');
@@ -137,7 +137,6 @@
   }
   bindSeg('task', 'task');
   bindSeg('hand', 'hand');
-  bindSeg('noise', 'noise');
 
   const pauseBtn = document.getElementById('sig-pause');
   if (pauseBtn) pauseBtn.addEventListener('click', () => {
